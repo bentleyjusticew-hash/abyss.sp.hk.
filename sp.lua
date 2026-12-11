@@ -56,11 +56,19 @@ local function updatePanelScale()
     local viewport = camera.ViewportSize
     panelScale.Scale = math.clamp(math.min(viewport.X / 1160, viewport.Y / 700), 0.34, 1)
 end
-updatePanelScale()
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(updatePanelScale)
-if workspace.CurrentCamera then
-    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updatePanelScale)
+local viewportConnection
+local function bindViewportCamera(camera)
+    if viewportConnection then
+        viewportConnection:Disconnect()
+        viewportConnection = nil
+    end
+    updatePanelScale()
+    if camera then
+        viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updatePanelScale)
+    end
 end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewportCamera)
+bindViewportCamera(workspace.CurrentCamera)
 make("UIGradient", {
     Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 12, 16)),
@@ -259,6 +267,8 @@ end)
 reset.Activated:Connect(function()
     speedBox.Text = tostring(DEFAULT_SPEED)
     jumpBox.Text = tostring(DEFAULT_JUMP)
+    enhancements.stamina = 100
+    sprintExhausted = false
     local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     if humanoid then
         humanoid.WalkSpeed = DEFAULT_SPEED
@@ -1537,6 +1547,7 @@ local enhancements = {
     stamina = 100,
     fov = 70,
 }
+local sprintExhausted = false
 local enhancementButtons = {}
 
 local function enhancementButton(key, label, x, y, width, callback)
@@ -1582,19 +1593,29 @@ make("UICorner", {CornerRadius = UDim.new(1, 0)}, staminaFill)
 local staminaLabel = make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(16, 141),
-    Size = UDim2.fromOffset(478, 16),
+    Size = UDim2.fromOffset(230, 16),
     Font = Enum.Font.Gotham,
     Text = "STAMINA  100%",
     TextColor3 = Color3.fromRGB(185, 175, 181),
     TextSize = 9,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, clientEnhancements)
+local sprintHintLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 184),
+    Size = UDim2.fromOffset(478, 16),
+    Font = Enum.Font.GothamSemibold,
+    Text = "HOLD RIGHT SHIFT TO SPRINT",
+    TextColor3 = Color3.fromRGB(170, 155, 163),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, clientEnhancements)
 
-enhancementButton("sprint", "SPRINT  [RSHIFT]", 16, 64, 230, function()
+enhancementButton("sprint", "SPRINT  [HOLD RSHIFT]", 16, 64, 230, function()
     enhancements.sprint = not enhancements.sprint
-    setEnhancementButton("sprint", "SPRINT  [RSHIFT]", enhancements.sprint)
+    setEnhancementButton("sprint", "SPRINT  [HOLD RSHIFT]", enhancements.sprint)
 end)
-setEnhancementButton("sprint", "SPRINT  [RSHIFT]", true)
+setEnhancementButton("sprint", "SPRINT  [HOLD RSHIFT]", true)
 enhancementButton("limbs", "PROCEDURAL LIMB MOTION", 264, 64, 230, function()
     enhancements.limbMotion = not enhancements.limbMotion
     setEnhancementButton("limbs", "PROCEDURAL LIMB MOTION", enhancements.limbMotion)
@@ -1655,8 +1676,13 @@ fovUp.Activated:Connect(function()
 end)
 
 local rightShiftHeld = false
-UserInputService.InputBegan:Connect(function(input, processed)
-    if input.KeyCode == Enum.KeyCode.RightShift and not processed then
+local function clearSprintInput()
+    rightShiftHeld = false
+end
+UserInputService.InputBegan:Connect(function(input)
+    -- Right Shift is also used by Roblox's default shift-lock controls.
+    -- Do not reject it merely because the default control marked it processed.
+    if input.KeyCode == Enum.KeyCode.RightShift and not UserInputService:GetFocusedTextBox() then
         rightShiftHeld = true
     end
 end)
@@ -1665,6 +1691,7 @@ UserInputService.InputEnded:Connect(function(input)
         rightShiftHeld = false
     end
 end)
+UserInputService.WindowFocusReleased:Connect(clearSprintInput)
 
 -- PROCEDURAL LOCOMOTION // polished local walk, sprint, jump and landing presentation.
 -- Motor6D transforms are layered after the Animator each simulation frame; no uploaded assets required.
@@ -1715,21 +1742,47 @@ RunService.PreSimulation:Connect(function(dt)
     local move = humanoid.MoveDirection
     local moveAmount = math.clamp(move.Magnitude, 0, 1)
     local moving = moveAmount > 0.08
+    if enhancements.stamina <= 0 then
+        enhancements.stamina = 0
+        sprintExhausted = true
+    elseif sprintExhausted and enhancements.stamina >= 20 then
+        sprintExhausted = false
+    end
+
     local wantsSprint = enhancements.sprint and (rightShiftHeld or UserInputService.TouchEnabled)
-    local sprinting = wantsSprint and moving and humanoid.Health > 0 and not flying
+    local sprinting = wantsSprint and not sprintExhausted and moving
+        and humanoid.Health > 0 and not flying
     local baseSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
 
-    if sprinting and enhancements.stamina > 0 then
+    if sprinting then
         enhancements.stamina = math.max(0, enhancements.stamina - 24 * dt)
+        if enhancements.stamina <= 0 then
+            enhancements.stamina = 0
+            sprintExhausted = true
+        end
         humanoid.WalkSpeed = math.min(baseSpeed * 1.65, 60)
     else
         enhancements.stamina = math.min(100, enhancements.stamina + 16 * dt)
         humanoid.WalkSpeed = baseSpeed
     end
-    if enhancements.stamina <= 0 then
-    end
     staminaFill.Size = UDim2.new(enhancements.stamina / 100, 0, 1, 0)
     staminaLabel.Text = "STAMINA  " .. tostring(math.floor(enhancements.stamina + 0.5)) .. "%"
+    if sprintExhausted then
+        sprintHintLabel.Text = "SPRINT EXHAUSTED  //  RECOVER TO 20%"
+        sprintHintLabel.TextColor3 = Color3.fromRGB(255, 105, 115)
+    elseif not enhancements.sprint then
+        sprintHintLabel.Text = "SPRINT DISABLED  //  ENABLE IT ABOVE"
+        sprintHintLabel.TextColor3 = Color3.fromRGB(170, 155, 163)
+    elseif UserInputService.TouchEnabled then
+        sprintHintLabel.Text = "AUTO SPRINT  //  MOVE TO RUN"
+        sprintHintLabel.TextColor3 = Color3.fromRGB(255, 110, 125)
+    elseif rightShiftHeld and moving then
+        sprintHintLabel.Text = "SPRINT ACTIVE  //  RIGHT SHIFT"
+        sprintHintLabel.TextColor3 = Color3.fromRGB(255, 110, 125)
+    else
+        sprintHintLabel.Text = "HOLD RIGHT SHIFT TO SPRINT"
+        sprintHintLabel.TextColor3 = Color3.fromRGB(170, 155, 163)
+    end
 
     local state = humanoid:GetState()
     if previousHumanoidState ~= Enum.HumanoidStateType.Landed and state == Enum.HumanoidStateType.Landed then
