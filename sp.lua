@@ -447,8 +447,10 @@ local flyRenderConnection
 local flyHeld = {W=false, A=false, S=false, D=false}
 local flyTouchUp, flyTouchDown, flyTouchBoost = false, false, false
 local flyLean = 0
+local flyBank = 0
 local flyCurrentVelocity = Vector3.zero
 local flyBoosting = false
+local flySupersonic = false
 local flyTrail
 local flyTrailAttachments = {}
 local lastBoomTime = 0
@@ -542,28 +544,30 @@ local function applyThraggPose()
 
     if flyRig == "R6" then
         -- Arms hang low and sweep slightly behind the torso.
+        -- Arms sit lower and angle inward to suggest the hands held behind the back.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-44) + sway, math.rad(-18), math.rad(5)))
+            CFrame.Angles(math.rad(-50) + sway, math.rad(-23), math.rad(13)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-44) - sway, math.rad(18), math.rad(-5)))
-        poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
-        poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
-        poseJoint("RootJoint", CFrame.Angles(flyLean, 0, 0))
-        poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
+            CFrame.Angles(math.rad(-50) - sway, math.rad(23), math.rad(-13)))
+        poseJoint("Right Hip", CFrame.Angles(math.rad(-8), 0, math.rad(2)))
+        poseJoint("Left Hip", CFrame.Angles(math.rad(-8), 0, math.rad(-2)))
+        poseJoint("RootJoint", CFrame.Angles(flyLean, 0, flyBank))
+        poseJoint("Neck", CFrame.Angles(math.rad(-8) - flyLean * 0.12, 0, -flyBank * 0.2))
     else
         -- Keep upper arms low and fold forearms back close to the body.
+        -- Upper arms angle back and inward; elbows tuck the forearms close to the waist.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-42) + sway, math.rad(-18), math.rad(5)))
+            CFrame.Angles(math.rad(-52) + sway, math.rad(-24), math.rad(12)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-42) - sway, math.rad(18), math.rad(-5)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-48), 0, math.rad(-2)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-48), 0, math.rad(2)))
-        poseJoint("RightWrist", CFrame.Angles(math.rad(12), 0, math.rad(-6)))
-        poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
-        poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
-        poseJoint("LeftHip", CFrame.Angles(math.rad(-3), 0, math.rad(-2)))
-        poseJoint("Waist", CFrame.Angles(flyLean, 0, 0))
-        poseJoint("Neck", CFrame.Angles(math.rad(-7), 0, 0))
+            CFrame.Angles(math.rad(-52) - sway, math.rad(24), math.rad(-12)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-58), 0, math.rad(-4)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-58), 0, math.rad(4)))
+        poseJoint("RightWrist", CFrame.Angles(math.rad(16), 0, math.rad(-8)))
+        poseJoint("LeftWrist", CFrame.Angles(math.rad(16), 0, math.rad(8)))
+        poseJoint("RightHip", CFrame.Angles(math.rad(-7), 0, math.rad(2)))
+        poseJoint("LeftHip", CFrame.Angles(math.rad(-7), 0, math.rad(-2)))
+        poseJoint("Waist", CFrame.Angles(flyLean, 0, flyBank))
+        poseJoint("Neck", CFrame.Angles(math.rad(-7) - flyLean * 0.12, 0, -flyBank * 0.2))
     end
 end
 
@@ -723,6 +727,8 @@ local function stopThraggFly()
     if flyAttachment then flyAttachment:Destroy(); flyAttachment = nil end
     resetThraggPose()
     flyLean = 0
+    flyBank = 0
+    flySupersonic = false
     if flyHumanoid then
         flyHumanoid.PlatformStand = false
         flyHumanoid.AutoRotate = true
@@ -735,6 +741,9 @@ local function startThraggFly()
     stopThraggFly()
     flying = true
     flyCurrentVelocity = Vector3.zero
+    flyLean = 0
+    flyBank = 0
+    flySupersonic = false
     normalFov = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
     setFlyTrail(true)
     flyToggle.Text = "DISABLE THRAGG FLY  [F]"
@@ -784,7 +793,8 @@ local function startThraggFly()
             - ((UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or flyTouchDown) and 1 or 0)
         local boostHeld = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
             or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) or flyTouchBoost
-        if boostHeld and not flyBoosting then makeSonicBoom() end
+        local boostStarted = boostHeld and not flyBoosting
+        if boostStarted then makeSonicBoom() end
         flyBoosting = boostHeld
 
         direction += Vector3.new(0, vertical, 0)
@@ -794,13 +804,15 @@ local function startThraggFly()
 
         -- Frame-rate-independent acceleration and firm braking.
         local moving = direction.Magnitude > 0.01
-        local acceleration = boostHeld and 5.5 or (moving and 10 or 13)
+        local acceleration = boostHeld and 8 or (moving and 13 or 17)
         local alpha = 1 - math.exp(-acceleration * deltaTime)
         flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity, alpha)
         flyVelocity.VectorVelocity = flyCurrentVelocity
 
         local currentSpeed = flyCurrentVelocity.Magnitude
-        if currentSpeed >= flySpeed * 0.92 then makeSonicBoom() end
+        local nowSupersonic = currentSpeed >= flySpeed * 1.25 and boostHeld
+        if nowSupersonic and not flySupersonic then makeSonicBoom() end
+        flySupersonic = nowSupersonic
         local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, 2.35)
         local targetFov = normalFov + (boostHeld and 24 or 0) + math.max(0, speedRatio - 1) * 7
         camera.FieldOfView += (targetFov - camera.FieldOfView) * (1 - math.exp(-7 * deltaTime))
@@ -811,10 +823,17 @@ local function startThraggFly()
             flyOrientation.CFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
         end
 
-        local leanTarget = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
-        local desiredLean = leanTarget > 0 and math.rad(-32)
-            or (leanTarget < 0 and math.rad(12) or 0)
-        flyLean += (desiredLean - flyLean) * (1 - math.exp(-9 * deltaTime))
+        -- Pitch and bank follow the actual flight vector, not just the pressed keys.
+        local localFlightDirection = flyRoot.CFrame:VectorToObjectSpace(direction)
+        local forwardAmount = math.clamp(-localFlightDirection.Z, -1, 1)
+        local sideAmount = math.clamp(localFlightDirection.X, -1, 1)
+        local desiredLean = forwardAmount >= 0
+            and -math.rad(34) * forwardAmount
+            or math.rad(15) * -forwardAmount
+        local desiredBank = -math.rad(19) * sideAmount
+        local poseResponse = 1 - math.exp(-8.5 * deltaTime)
+        flyLean += (desiredLean - flyLean) * poseResponse
+        flyBank += (desiredBank - flyBank) * poseResponse
         local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
         flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)    end)
 end
