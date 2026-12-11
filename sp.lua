@@ -37,24 +37,45 @@ local function make(className, props, parent)
     return obj
 end
 
-local red = Color3.fromRGB(210, 35, 45)
+local red = Color3.fromRGB(255, 132, 35) -- Abyss orange accent
 local panel = make("Frame", {
     Name = "Main",
     Size = UDim2.fromOffset(390, 440),
     Position = UDim2.new(0.5, -195, 0.5, -220),
-    BackgroundColor3 = Color3.fromRGB(15, 15, 18),
+    BackgroundColor3 = Color3.fromRGB(13, 14, 17),
     BorderSizePixel = 0,
     Visible = false,
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
-make("UIStroke", {Color = red, Thickness = 1.5, Transparency = 0.15}, panel)
+make("UIStroke", {Color = red, Thickness = 1.6, Transparency = 0.08}, panel)
+make("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 26, 30)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 11, 14))
+    }),
+    Rotation = 90
+}, panel)
+make("Frame", {
+    Name = "TopAccent",
+    Size = UDim2.new(1, -24, 0, 3),
+    Position = UDim2.fromOffset(12, 43),
+    BackgroundColor3 = red,
+    BorderSizePixel = 0,
+}, panel)
 
 local top = make("Frame", {
     Size = UDim2.new(1, 0, 0, 42),
-    BackgroundColor3 = Color3.fromRGB(25, 25, 29),
+    BackgroundColor3 = Color3.fromRGB(28, 25, 22),
     BorderSizePixel = 0,
 }, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, top)
+make("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 34, 25)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(23, 23, 26))
+    }),
+    Rotation = 0
+}, top)
 make("Frame", {
     Position = UDim2.new(0, 0, 1, -10),
     Size = UDim2.new(1, 0, 0, 10),
@@ -67,7 +88,7 @@ make("TextLabel", {
     Position = UDim2.fromOffset(12, 0),
     Size = UDim2.new(1, -55, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "A B Y S S   //   CONTROLS",
+    Text = "A B Y S S   //   PERSONAL CLIENT",
     TextColor3 = Color3.fromRGB(245, 245, 245),
     TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -76,7 +97,7 @@ make("TextLabel", {
 local close = make("TextButton", {
     Size = UDim2.fromOffset(30, 28),
     Position = UDim2.new(1, -36, 0, 7),
-    BackgroundColor3 = Color3.fromRGB(65, 20, 25),
+    BackgroundColor3 = Color3.fromRGB(75, 39, 19),
     Text = "×",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -132,12 +153,23 @@ local function addControl(labelText, y, initialValue, minValue, maxValue, apply)
     return box
 end
 
-local speedBox = addControl("WALK SPEED", 58, DEFAULT_SPEED, MIN_SPEED, MAX_SPEED, function(value)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 49),
+    Size = UDim2.new(1, -32, 0, 17),
+    Font = Enum.Font.GothamBold,
+    Text = "MOVEMENT SETTINGS",
+    TextColor3 = Color3.fromRGB(255, 153, 74),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local speedBox = addControl("WALK SPEED", 72, DEFAULT_SPEED, MIN_SPEED, MAX_SPEED, function(value)
     local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     if humanoid then humanoid.WalkSpeed = value end
 end)
 
-local jumpBox = addControl("JUMP POWER", 132, DEFAULT_JUMP, MIN_JUMP, MAX_JUMP, function(value)
+local jumpBox = addControl("JUMP POWER", 146, DEFAULT_JUMP, MIN_JUMP, MAX_JUMP, function(value)
     local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     if humanoid then
         humanoid.UseJumpPower = true
@@ -148,7 +180,7 @@ end)
 local reset = make("TextButton", {
     Position = UDim2.fromOffset(16, 390),
     Size = UDim2.new(1, -32, 0, 32),
-    BackgroundColor3 = Color3.fromRGB(115, 25, 32),
+    BackgroundColor3 = Color3.fromRGB(178, 83, 25),
     Text = "RESET DEFAULTS",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -161,7 +193,7 @@ local toggle = make("TextButton", {
     Name = "AbyssToggle",
     Size = UDim2.fromOffset(48, 48),
     Position = UDim2.new(0, 18, 0.5, -24),
-    BackgroundColor3 = Color3.fromRGB(18, 18, 22),
+    BackgroundColor3 = Color3.fromRGB(24, 21, 18),
     Text = "A",
     TextColor3 = red,
     Font = Enum.Font.GothamBlack,
@@ -170,9 +202,27 @@ local toggle = make("TextButton", {
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(1, 0)}, toggle)
 make("UIStroke", {Color = red, Thickness = 2}, toggle)
+make("UIGradient", {
+    Color = ColorSequence.new(Color3.fromRGB(38, 29, 22), Color3.fromRGB(13, 14, 17)),
+    Rotation = 45
+}, toggle)
+local toggleTip = make("TextLabel", {
+    BackgroundColor3 = Color3.fromRGB(18, 18, 21),
+    BackgroundTransparency = 0.05,
+    Position = UDim2.new(0, 74, 0.5, -13),
+    Size = UDim2.fromOffset(112, 26),
+    Font = Enum.Font.GothamBold,
+    Text = "ABYSS CLIENT",
+    TextColor3 = Color3.fromRGB(255, 157, 76),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Center,
+}, gui)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, toggleTip)
+make("UIStroke", {Color = Color3.fromRGB(112, 64, 34), Thickness = 1}, toggleTip)
 
 local function setOpen(open)
     panel.Visible = open
+    toggleTip.Visible = not open
 end
 
 toggle.Activated:Connect(function()
@@ -248,19 +298,19 @@ local flyHeld = {W=false, A=false, S=false, D=false}
 
 local flyTitle = make("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(16, 245),
+    Position = UDim2.fromOffset(16, 230),
     Size = UDim2.new(1, -32, 0, 20),
     Font = Enum.Font.GothamBold,
-    Text = "THRAGG FLY  //  " .. flyRig,
+    Text = "FLIGHT MODULE  //  " .. flyRig,
     TextColor3 = red,
     TextSize = 12,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, panel)
 
 local flyToggle = make("TextButton", {
-    Position = UDim2.fromOffset(16, 270),
+    Position = UDim2.fromOffset(16, 255),
     Size = UDim2.new(1, -32, 0, 32),
-    BackgroundColor3 = Color3.fromRGB(115, 25, 32),
+    BackgroundColor3 = Color3.fromRGB(178, 83, 25),
     Text = "ENABLE THRAGG FLY  [F]",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -271,7 +321,7 @@ make("UICorner", {CornerRadius = UDim.new(0, 6)}, flyToggle)
 
 local flySpeedLabel = make("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(16, 307),
+    Position = UDim2.fromOffset(16, 292),
     Size = UDim2.new(1, -32, 0, 18),
     Font = Enum.Font.Gotham,
     Text = "FLIGHT SPEED: 75",
@@ -281,7 +331,7 @@ local flySpeedLabel = make("TextLabel", {
 }, panel)
 
 local flySlower = make("TextButton", {
-    Position = UDim2.fromOffset(16, 329),
+    Position = UDim2.fromOffset(16, 314),
     Size = UDim2.fromOffset(170, 27),
     BackgroundColor3 = Color3.fromRGB(35, 35, 39),
     Text = "- SLOWER",
@@ -293,7 +343,7 @@ local flySlower = make("TextButton", {
 make("UICorner", {CornerRadius = UDim.new(0, 5)}, flySlower)
 
 local flyFaster = make("TextButton", {
-    Position = UDim2.new(1, -186, 0, 329),
+    Position = UDim2.new(1, -186, 0, 314),
     Size = UDim2.fromOffset(170, 27),
     BackgroundColor3 = Color3.fromRGB(35, 35, 39),
     Text = "+ FASTER",
@@ -362,7 +412,7 @@ end
 local function stopThraggFly()
     flying = false
     flyToggle.Text = "ENABLE THRAGG FLY  [F]"
-    flyToggle.BackgroundColor3 = Color3.fromRGB(115, 25, 32)
+    flyToggle.BackgroundColor3 = Color3.fromRGB(178, 83, 25)
     if flyRenderConnection then flyRenderConnection:Disconnect(); flyRenderConnection = nil end
     if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
     if flyOrientation then flyOrientation:Destroy(); flyOrientation = nil end
@@ -380,7 +430,7 @@ local function startThraggFly()
     stopThraggFly()
     flying = true
     flyToggle.Text = "DISABLE THRAGG FLY  [F]"
-    flyToggle.BackgroundColor3 = Color3.fromRGB(35, 115, 60)
+    flyToggle.BackgroundColor3 = Color3.fromRGB(190, 103, 32)
     flyHumanoid.AutoRotate = false
     flyHumanoid.PlatformStand = true
 
@@ -432,7 +482,7 @@ local function bindFlyCharacter(char)
     flyHumanoid = char:WaitForChild("Humanoid")
     flyRoot = char:WaitForChild("HumanoidRootPart")
     flyRig = flyHumanoid.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15"
-    flyTitle.Text = "THRAGG FLY  //  " .. flyRig .. " AUTO-DETECTED"
+    flyTitle.Text = "FLIGHT MODULE  //  " .. flyRig .. " AUTO-DETECTED"
     collectFlyMotors()
     flyHumanoid.Died:Connect(stopThraggFly)
 end
