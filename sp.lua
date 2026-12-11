@@ -543,8 +543,7 @@ local function applyThraggPose()
     local sway = math.sin(os.clock() * 2.5) * math.rad(1.2)
 
     if flyRig == "R6" then
-        -- Arms hang low and sweep slightly behind the torso.
-        -- Arms sit lower and angle inward to suggest the hands held behind the back.
+        -- Arms sit low and angle inward to suggest the hands held behind the back.
         poseJoint("Right Shoulder",
             CFrame.Angles(math.rad(-50) + sway, math.rad(-23), math.rad(13)))
         poseJoint("Left Shoulder",
@@ -554,7 +553,6 @@ local function applyThraggPose()
         poseJoint("RootJoint", CFrame.Angles(flyLean, 0, flyBank))
         poseJoint("Neck", CFrame.Angles(math.rad(-8) - flyLean * 0.12, 0, -flyBank * 0.2))
     else
-        -- Keep upper arms low and fold forearms back close to the body.
         -- Upper arms angle back and inward; elbows tuck the forearms close to the waist.
         poseJoint("RightShoulder",
             CFrame.Angles(math.rad(-52) + sway, math.rad(-24), math.rad(12)))
@@ -835,7 +833,8 @@ local function startThraggFly()
         flyLean += (desiredLean - flyLean) * poseResponse
         flyBank += (desiredBank - flyBank) * poseResponse
         local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
-        flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)    end)
+        flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)
+    end)
 end
 
 local function bindFlyCharacter(char)
