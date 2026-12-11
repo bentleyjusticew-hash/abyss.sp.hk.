@@ -40,8 +40,8 @@ end
 local red = Color3.fromRGB(255, 132, 35) -- Abyss orange accent
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(390, 440),
-    Position = UDim2.new(0.5, -195, 0.5, -220),
+    Size = UDim2.fromOffset(900, 560),
+    Position = UDim2.new(0.5, -450, 0.5, -280),
     BackgroundColor3 = Color3.fromRGB(13, 14, 17),
     BorderSizePixel = 0,
     Visible = false,
@@ -115,7 +115,7 @@ local function addControl(labelText, y, initialValue, minValue, maxValue, apply)
     make("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(16, y),
-        Size = UDim2.new(1, -32, 0, 22),
+        Size = UDim2.fromOffset(350, 22),
         Font = Enum.Font.GothamSemibold,
         Text = labelText,
         TextColor3 = Color3.fromRGB(230, 230, 235),
@@ -125,7 +125,7 @@ local function addControl(labelText, y, initialValue, minValue, maxValue, apply)
 
     local box = make("TextBox", {
         Position = UDim2.fromOffset(16, y + 27),
-        Size = UDim2.new(1, -32, 0, 34),
+        Size = UDim2.fromOffset(350, 34),
         BackgroundColor3 = Color3.fromRGB(32, 32, 37),
         Text = tostring(initialValue),
         PlaceholderText = tostring(minValue) .. " - " .. tostring(maxValue),
@@ -156,7 +156,7 @@ end
 make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(16, 49),
-    Size = UDim2.new(1, -32, 0, 17),
+    Size = UDim2.fromOffset(350, 17),
     Font = Enum.Font.GothamBold,
     Text = "MOVEMENT SETTINGS",
     TextColor3 = Color3.fromRGB(255, 153, 74),
@@ -179,7 +179,7 @@ end)
 
 local reset = make("TextButton", {
     Position = UDim2.fromOffset(16, 390),
-    Size = UDim2.new(1, -32, 0, 32),
+    Size = UDim2.fromOffset(350, 32),
     BackgroundColor3 = Color3.fromRGB(178, 83, 25),
     Text = "RESET DEFAULTS",
     TextColor3 = Color3.new(1, 1, 1),
@@ -343,7 +343,7 @@ local flySlower = make("TextButton", {
 make("UICorner", {CornerRadius = UDim.new(0, 5)}, flySlower)
 
 local flyFaster = make("TextButton", {
-    Position = UDim2.new(1, -186, 0, 314),
+    Position = UDim2.fromOffset(196, 314),
     Size = UDim2.fromOffset(170, 27),
     BackgroundColor3 = Color3.fromRGB(35, 35, 39),
     Text = "+ FASTER",
@@ -519,3 +519,232 @@ UserInputService.InputEnded:Connect(function(input)
     if input.KeyCode == Enum.KeyCode.S then flyHeld.S = false end
     if input.KeyCode == Enum.KeyCode.D then flyHeld.D = false end
 end)
+
+
+-- ABYSS ADMIN // player tools (server-authoritative)
+-- Requires ServerScriptService/AbyssAdminServer.server.lua from this repository.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local adminRemote = ReplicatedStorage:WaitForChild("AbyssAdminRequest", 10)
+
+local adminHeader = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(390, 52),
+    Size = UDim2.fromOffset(480, 24),
+    Font = Enum.Font.GothamBlack,
+    Text = "PLAYER CONTROL  //  ADMIN",
+    TextColor3 = red,
+    TextSize = 15,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local playerSearch = make("TextBox", {
+    Position = UDim2.fromOffset(390, 82),
+    Size = UDim2.fromOffset(480, 34),
+    BackgroundColor3 = Color3.fromRGB(28, 29, 34),
+    Text = "",
+    PlaceholderText = "Search players...",
+    TextColor3 = Color3.new(1,1,1),
+    PlaceholderColor3 = Color3.fromRGB(140,140,145),
+    Font = Enum.Font.Gotham,
+    TextSize = 13,
+    ClearTextOnFocus = false,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,6)}, playerSearch)
+
+local playerList = make("ScrollingFrame", {
+    Position = UDim2.fromOffset(390, 126),
+    Size = UDim2.fromOffset(230, 350),
+    BackgroundColor3 = Color3.fromRGB(21,22,26),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 5,
+    CanvasSize = UDim2.new(),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,7)}, playerList)
+local listLayout = make("UIListLayout", {
+    Padding = UDim.new(0,5),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+}, playerList)
+make("UIPadding", {
+    PaddingTop = UDim.new(0,6),
+    PaddingBottom = UDim.new(0,6),
+    PaddingLeft = UDim.new(0,6),
+    PaddingRight = UDim.new(0,6),
+}, playerList)
+
+local selectedPlayer = nil
+local selectedLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(635, 126),
+    Size = UDim2.fromOffset(235, 25),
+    Font = Enum.Font.GothamBold,
+    Text = "SELECTED: NONE",
+    TextColor3 = Color3.fromRGB(255,175,105),
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local function adminButton(text, x, y, w, callback)
+    local b = make("TextButton", {
+        Position = UDim2.fromOffset(x,y),
+        Size = UDim2.fromOffset(w,34),
+        BackgroundColor3 = Color3.fromRGB(83,45,24),
+        Text = text,
+        TextColor3 = Color3.new(1,1,1),
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        BorderSizePixel = 0,
+        AutoButtonColor = true,
+    }, panel)
+    make("UICorner", {CornerRadius = UDim.new(0,6)}, b)
+    b.Activated:Connect(callback)
+    return b
+end
+
+local speedInput = make("TextBox", {
+    Position = UDim2.fromOffset(635, 165),
+    Size = UDim2.fromOffset(108, 32),
+    BackgroundColor3 = Color3.fromRGB(28,29,34),
+    Text = "16",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.Gotham,
+    TextSize = 13,
+    ClearTextOnFocus = false,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,5)}, speedInput)
+local jumpInput = make("TextBox", {
+    Position = UDim2.fromOffset(755, 165),
+    Size = UDim2.fromOffset(115, 32),
+    BackgroundColor3 = Color3.fromRGB(28,29,34),
+    Text = "50",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.Gotham,
+    TextSize = 13,
+    ClearTextOnFocus = false,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,5)}, jumpInput)
+
+local status = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(635, 470),
+    Size = UDim2.fromOffset(235, 30),
+    Font = Enum.Font.Gotham,
+    Text = adminRemote and "ADMIN SERVER CONNECTED" or "SERVER SCRIPT MISSING",
+    TextColor3 = adminRemote and Color3.fromRGB(125,220,150) or Color3.fromRGB(255,100,90),
+    TextSize = 10,
+    TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local function requestAdmin(action, target, value)
+    if not adminRemote or not adminRemote:IsA("RemoteFunction") then
+        status.Text = "Missing RemoteFunction. Install the server script."
+        status.TextColor3 = Color3.fromRGB(255,100,90)
+        return false
+    end
+    local ok, success, message = pcall(function()
+        return adminRemote:InvokeServer(action, target, value)
+    end)
+    if not ok then
+        status.Text = "Server request failed."
+        status.TextColor3 = Color3.fromRGB(255,100,90)
+        return false
+    end
+    status.Text = message or (success and "Action completed." or "Action denied.")
+    status.TextColor3 = success and Color3.fromRGB(125,220,150) or Color3.fromRGB(255,100,90)
+    return success
+end
+
+local function refreshPlayers()
+    for _, child in ipairs(playerList:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    local query = string.lower(playerSearch.Text)
+    local order = 0
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player and (query == "" or string.find(string.lower(target.Name), query, 1, true)
+            or string.find(string.lower(target.DisplayName), query, 1, true)) then
+            order += 1
+            local row = make("TextButton", {
+                Size = UDim2.new(1, -4, 0, 32),
+                BackgroundColor3 = selectedPlayer == target and Color3.fromRGB(110,61,29) or Color3.fromRGB(34,35,40),
+                Text = target.DisplayName .. "  @" .. target.Name,
+                TextColor3 = Color3.fromRGB(240,240,240),
+                Font = Enum.Font.GothamSemibold,
+                TextSize = 10,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                BorderSizePixel = 0,
+                LayoutOrder = order,
+            }, playerList)
+            make("UICorner", {CornerRadius = UDim.new(0,5)}, row)
+            row.Activated:Connect(function()
+                selectedPlayer = target
+                selectedLabel.Text = "SELECTED: " .. target.Name
+                refreshPlayers()
+            end)
+        end
+    end
+    if order == 0 then
+        make("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, -8, 0, 32),
+            Text = "No matching players",
+            TextColor3 = Color3.fromRGB(145,145,150),
+            Font = Enum.Font.Gotham,
+            TextSize = 11,
+        }, playerList)
+    end
+end
+
+playerSearch:GetPropertyChangedSignal("Text"):Connect(refreshPlayers)
+Players.PlayerAdded:Connect(refreshPlayers)
+Players.PlayerRemoving:Connect(function(leaving)
+    if selectedPlayer == leaving then
+        selectedPlayer = nil
+        selectedLabel.Text = "SELECTED: NONE"
+    end
+    refreshPlayers()
+end)
+
+adminButton("SET SPEED", 635, 210, 112, function()
+    if selectedPlayer then requestAdmin("setSpeed", selectedPlayer, tonumber(speedInput.Text)) end
+end)
+adminButton("SET JUMP", 758, 210, 112, function()
+    if selectedPlayer then requestAdmin("setJump", selectedPlayer, tonumber(jumpInput.Text)) end
+end)
+adminButton("BRING PLAYER", 635, 252, 235, function()
+    if selectedPlayer then requestAdmin("bring", selectedPlayer) end
+end)
+adminButton("GRAB / CARRY", 635, 294, 112, function()
+    if selectedPlayer then requestAdmin("grab", selectedPlayer) end
+end)
+adminButton("RELEASE", 758, 294, 112, function()
+    if selectedPlayer then requestAdmin("release", selectedPlayer) end
+end)
+
+local spectating = false
+local previousCameraSubject = nil
+adminButton("SPECTATE", 635, 336, 112, function()
+    if not selectedPlayer or not selectedPlayer.Character then return end
+    local targetHumanoid = selectedPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if not targetHumanoid then return end
+    local camera = workspace.CurrentCamera
+    if not spectating then previousCameraSubject = camera.CameraSubject end
+    camera.CameraSubject = targetHumanoid
+    spectating = true
+    status.Text = "Spectating " .. selectedPlayer.Name
+    status.TextColor3 = Color3.fromRGB(125,220,150)
+end)
+adminButton("STOP SPECTATE", 758, 336, 112, function()
+    local camera = workspace.CurrentCamera
+    local ownHumanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    camera.CameraSubject = ownHumanoid or previousCameraSubject
+    spectating = false
+    status.Text = "Spectate stopped."
+end)
+adminButton("REFRESH PLAYERS", 635, 378, 235, refreshPlayers)
+
+refreshPlayers()
