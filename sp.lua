@@ -566,8 +566,9 @@ local function applyThraggPose()
             CFrame.Angles(math.rad(-18) - sway, math.rad(32), math.rad(-48)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-8), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-8), 0, math.rad(-2)))
-        poseJoint("RootJoint", CFrame.Angles(flyLean, 0, flyBank))
-        poseJoint("Neck", CFrame.Angles(math.rad(-10) - flyLean * 0.20, 0, -flyBank * 0.2))
+        -- Pitch the complete character through AlignOrientation, not just the torso joint.
+        poseJoint("RootJoint", CFrame.Angles(0, 0, flyBank))
+        poseJoint("Neck", CFrame.Angles(math.rad(5), 0, -flyBank * 0.2))
     else
         -- Elbows bend inward and forearms settle across the front of the waist.
         poseJoint("RightShoulder",
@@ -580,8 +581,9 @@ local function applyThraggPose()
         poseJoint("LeftWrist", CFrame.Angles(math.rad(16), 0, math.rad(8)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-7), 0, math.rad(2)))
         poseJoint("LeftHip", CFrame.Angles(math.rad(-7), 0, math.rad(-2)))
-        poseJoint("Waist", CFrame.Angles(flyLean, 0, flyBank))
-        poseJoint("Neck", CFrame.Angles(math.rad(-10) - flyLean * 0.20, 0, -flyBank * 0.2))
+        -- Keep the waist aligned with the pitched full-body flight orientation.
+        poseJoint("Waist", CFrame.Angles(0, 0, flyBank))
+        poseJoint("Neck", CFrame.Angles(math.rad(5), 0, -flyBank * 0.2))
     end
 end
 
@@ -868,18 +870,18 @@ local function startThraggFly()
         local targetFov = normalFov + (boostHeld and 24 or 0) + math.max(0, speedRatio - 1) * 7
         camera.FieldOfView += (targetFov - camera.FieldOfView) * (1 - math.exp(-7 * deltaTime))
 
-        -- Keep the root upright and yaw-aligned; animate the torso for the forward lean.
+        -- Calculate movement in a level, yaw-only frame so pitch never feeds back into steering.
         local flatLook = Vector3.new(look.X, 0, look.Z)
+        local forwardAmount, sideAmount = 0, 0
         if flatLook.Magnitude > 0.01 then
-            flyOrientation.CFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
+            local yawFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
+            local localFlightDirection = yawFrame:VectorToObjectSpace(direction)
+            forwardAmount = math.clamp(-localFlightDirection.Z, -1, 1)
+            sideAmount = math.clamp(localFlightDirection.X, -1, 1)
         end
 
-        -- Pitch and bank follow the actual flight vector, not just the pressed keys.
-        local localFlightDirection = flyRoot.CFrame:VectorToObjectSpace(direction)
-        local forwardAmount = math.clamp(-localFlightDirection.Z, -1, 1)
-        local sideAmount = math.clamp(localFlightDirection.X, -1, 1)
-        -- Deep superhero-style flight pitch: nearly horizontal at full forward speed.
-        -- Ease back toward neutral when hovering/reversing so the pose stays controllable.
+        -- Tilt the entire character assembly forward: head, torso, arms, and legs move together.
+        -- At full forward input the body reaches a near-horizontal superhero flight posture.
         local desiredLean = forwardAmount >= 0
             and -math.rad(78) * forwardAmount
             or math.rad(18) * -forwardAmount
@@ -887,6 +889,11 @@ local function startThraggFly()
         local poseResponse = 1 - math.exp(-12 * deltaTime)
         flyLean += (desiredLean - flyLean) * poseResponse
         flyBank += (desiredBank - flyBank) * poseResponse
+
+        if flatLook.Magnitude > 0.01 then
+            local yawFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
+            flyOrientation.CFrame = yawFrame * CFrame.Angles(flyLean, 0, flyBank)
+        end
         local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
         flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)
     end)
