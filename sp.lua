@@ -2173,25 +2173,21 @@ scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
 panel.Size = UDim2.fromOffset(1440, 820)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
-local ghostReferenceViewport
-local ghostReferenceScale
+-- Lock the menu scale once when the UI is created. Roblox's F11
+-- fullscreen transition changes the viewport; recalculating UIScale there
+-- can make the whole dashboard jump in size.
 local function refreshGhostScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    if not ghostReferenceViewport then
-        ghostReferenceViewport = viewport
-        ghostReferenceScale = math.max(0.42, math.min(viewport.X / 1440, viewport.Y / 820, 0.68))
-    end
-    -- Never enlarge the menu just because F11 increases the viewport.
-    -- Only scale down if the available viewport becomes smaller.
-    local widthRatio = viewport.X / math.max(ghostReferenceViewport.X, 1)
-    local heightRatio = viewport.Y / math.max(ghostReferenceViewport.Y, 1)
-    local shrinkRatio = math.min(1, widthRatio, heightRatio)
-    panelScale.Scale = math.max(0.32, ghostReferenceScale * shrinkRatio)
+    panelScale.Scale = math.clamp(math.min(viewport.X / 1440, viewport.Y / 820), 0.32, 0.68)
 end
-updatePanelScale = refreshGhostScale
+updatePanelScale = function() end
 refreshGhostScale()
+if viewportConnection then
+    viewportConnection:Disconnect()
+    viewportConnection = nil
+end
 
 top.Size = UDim2.new(1, 0, 0, 68)
 top.BackgroundColor3 = Color3.fromRGB(72, 78, 87)
