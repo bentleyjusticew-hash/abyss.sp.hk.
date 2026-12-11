@@ -403,6 +403,7 @@ local flyRig = "Unknown"
 local flyMotors = {}
 local flyRenderConnection
 local flyHeld = {W=false, A=false, S=false, D=false}
+local flyLean = 0
 
 local flyTitle = make("TextLabel", {
     BackgroundTransparency = 1,
@@ -476,33 +477,24 @@ local function poseJoint(name, transform)
 end
 
 local function applyThraggPose()
-    -- Calm "aura farmer" flight pose: arms held behind the torso,
-    -- elbows slightly bent, chest upright, and a subtle idle sway.
+    -- Arms swept back for the locked-in flight silhouette.
     local sway = math.sin(os.clock() * 2.5) * math.rad(1.5)
 
     if flyRig == "R6" then
-        poseJoint(
-            "Right Shoulder",
-            CFrame.Angles(math.rad(55) + sway, 0, math.rad(9))
-        )
-        poseJoint(
-            "Left Shoulder",
-            CFrame.Angles(math.rad(55) - sway, 0, math.rad(-9))
-        )
+        poseJoint("Right Shoulder",
+            CFrame.Angles(math.rad(-75) + sway, 0, math.rad(8)))
+        poseJoint("Left Shoulder",
+            CFrame.Angles(math.rad(-75) - sway, 0, math.rad(-8)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
         poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
-        poseJoint(
-            "RightShoulder",
-            CFrame.Angles(math.rad(50) + sway, 0, math.rad(8))
-        )
-        poseJoint(
-            "LeftShoulder",
-            CFrame.Angles(math.rad(50) - sway, 0, math.rad(-8))
-        )
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-32), 0, 0))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-32), 0, 0))
+        poseJoint("RightShoulder",
+            CFrame.Angles(math.rad(-70) + sway, 0, math.rad(8)))
+        poseJoint("LeftShoulder",
+            CFrame.Angles(math.rad(-70) - sway, 0, math.rad(-8)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-30), 0, 0))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-30), 0, 0))
         poseJoint("RightWrist", CFrame.Angles(math.rad(8), 0, 0))
         poseJoint("LeftWrist", CFrame.Angles(math.rad(8), 0, 0))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
@@ -526,6 +518,7 @@ local function stopThraggFly()
     if flyOrientation then flyOrientation:Destroy(); flyOrientation = nil end
     if flyAttachment then flyAttachment:Destroy(); flyAttachment = nil end
     resetThraggPose()
+    flyLean = 0
     if flyHumanoid then
         flyHumanoid.PlatformStand = false
         flyHumanoid.AutoRotate = true
@@ -562,24 +555,37 @@ local function startThraggFly()
     flyOrientation.MaxTorque = math.huge
     flyOrientation.Parent = flyRoot
 
-    flyRenderConnection = RunService.RenderStepped:Connect(function()
+    -- PreSimulation applies the custom Motor6D pose after the default Animator update.
+    flyRenderConnection = RunService.PreSimulation:Connect(function(deltaTime)
         if not flying or not flyRoot or not flyRoot.Parent then return end
         applyThraggPose()
         local camera = workspace.CurrentCamera
         if not camera then return end
+
         local direction = Vector3.zero
         if flyHeld.W then direction += camera.CFrame.LookVector end
         if flyHeld.S then direction -= camera.CFrame.LookVector end
         if flyHeld.D then direction += camera.CFrame.RightVector end
         if flyHeld.A then direction -= camera.CFrame.RightVector end
         if direction.Magnitude > 0 then direction = direction.Unit end
+
         local vertical = (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)
             - (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
         flyVelocity.VectorVelocity = direction * flySpeed + Vector3.new(0, vertical * flySpeed, 0)
+
         local look = camera.CFrame.LookVector
         local flatLook = Vector3.new(look.X, math.max(-0.25, look.Y), look.Z)
         if flatLook.Magnitude > 0.01 then
-            flyOrientation.CFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
+            -- Ease into a forward "locked-in" lean while W is held, then level out.
+            local targetLean = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
+            local desiredLean = targetLean > 0 and math.rad(28)
+                or (targetLean < 0 and math.rad(-10) or 0)
+            local blend = math.clamp(deltaTime * 8, 0, 1)
+            flyLean += (desiredLean - flyLean) * blend
+
+            flyOrientation.CFrame =
+                CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
+                * CFrame.Angles(flyLean, 0, 0)
         end
     end)
 end
