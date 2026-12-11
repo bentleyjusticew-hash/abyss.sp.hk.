@@ -20,6 +20,15 @@ local DEFAULT_JUMP = 50
 local MIN_SPEED, MAX_SPEED = 8, 40
 local MIN_JUMP, MAX_JUMP = 25, 100
 
+local enhancements = {
+    sprint = true,
+    limbMotion = true,
+    cameraEffects = true,
+    stamina = 100,
+    fov = 70,
+}
+local sprintExhausted = false
+
 local oldGui = playerGui:FindFirstChild("AbyssPersonalControls")
 if oldGui then oldGui:Destroy() end
 
@@ -1540,14 +1549,6 @@ make("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
 }, clientEnhancements)
 
-local enhancements = {
-    sprint = true,
-    limbMotion = true,
-    cameraEffects = true,
-    stamina = 100,
-    fov = 70,
-}
-local sprintExhausted = false
 local enhancementButtons = {}
 
 local function enhancementButton(key, label, x, y, width, callback)
