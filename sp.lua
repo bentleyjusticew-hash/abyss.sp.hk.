@@ -2251,3 +2251,209 @@ close.TextColor3 = Color3.fromRGB(245, 248, 252)
 toggle.BackgroundColor3 = Color3.fromRGB(27, 31, 37)
 toggleTip.BackgroundColor3 = Color3.fromRGB(31, 36, 43)
 toggleTip.TextColor3 = Color3.fromRGB(226, 233, 241)
+
+
+-- GHOST SYSTEM MONITOR // live client diagnostics and safe camera quick actions.
+local systemCard = make("Frame", {
+    Name = "GhostSystemMonitor",
+    Position = UDim2.fromOffset(570, 1010),
+    Size = UDim2.fromOffset(510, 214),
+    BackgroundColor3 = Color3.fromRGB(39, 45, 53),
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+}, scrollBody)
+make("UICorner", {CornerRadius = UDim.new(0, 12)}, systemCard)
+make("UIStroke", {Color = Color3.fromRGB(137, 148, 162), Transparency = 0.22, Thickness = 1.3}, systemCard)
+make("UIGradient", {
+    Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(66, 73, 83)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 39, 47)),
+    }),
+    Rotation = 90,
+}, systemCard)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(18, 12),
+    Size = UDim2.new(1, -36, 0, 24),
+    Font = Enum.Font.GothamBlack,
+    Text = "GHOST SYSTEM MONITOR",
+    TextColor3 = Color3.fromRGB(235, 240, 247),
+    TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, systemCard)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(18, 37),
+    Size = UDim2.new(1, -36, 0, 16),
+    Font = Enum.Font.Gotham,
+    Text = "LIVE CLIENT TELEMETRY  •  LOCAL SESSION",
+    TextColor3 = Color3.fromRGB(160, 171, 185),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, systemCard)
+
+local monitorValues = {}
+local monitorItems = {
+    {"FPS", "—"}, {"PING", "—"}, {"PLAYERS", "—"},
+    {"HEALTH", "—"}, {"RIG", "—"}, {"SESSION", "00:00"},
+}
+for index, item in ipairs(monitorItems) do
+    local column = (index - 1) % 3
+    local row = math.floor((index - 1) / 3)
+    local x = 18 + column * 158
+    local y = 66 + row * 54
+    local tile = make("Frame", {
+        Position = UDim2.fromOffset(x, y),
+        Size = UDim2.fromOffset(148, 46),
+        BackgroundColor3 = Color3.fromRGB(27, 32, 39),
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+    }, systemCard)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, tile)
+    make("UIStroke", {Color = Color3.fromRGB(103, 114, 128), Transparency = 0.58, Thickness = 1}, tile)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(10, 5),
+        Size = UDim2.new(1, -20, 0, 12),
+        Font = Enum.Font.GothamBold,
+        Text = item[1],
+        TextColor3 = Color3.fromRGB(145, 158, 174),
+        TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, tile)
+    monitorValues[item[1]] = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(10, 18),
+        Size = UDim2.new(1, -20, 0, 22),
+        Font = Enum.Font.GothamBold,
+        Text = item[2],
+        TextColor3 = Color3.fromRGB(239, 243, 249),
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, tile)
+end
+
+local resetCameraButton = make("TextButton", {
+    Position = UDim2.fromOffset(18, 176),
+    Size = UDim2.fromOffset(226, 27),
+    BackgroundColor3 = Color3.fromRGB(83, 92, 105),
+    Text = "RESET CAMERA FOV",
+    TextColor3 = Color3.fromRGB(245, 248, 252),
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    BorderSizePixel = 0,
+    AutoButtonColor = false,
+}, systemCard)
+make("UICorner", {CornerRadius = UDim.new(0, 7)}, resetCameraButton)
+resetCameraButton.Activated:Connect(function()
+    enhancements.fov = 70
+    applyFov()
+end)
+
+local refreshMonitorButton = make("TextButton", {
+    Position = UDim2.fromOffset(256, 176),
+    Size = UDim2.fromOffset(236, 27),
+    BackgroundColor3 = Color3.fromRGB(58, 65, 75),
+    Text = "REFRESH TELEMETRY",
+    TextColor3 = Color3.fromRGB(235, 241, 248),
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    BorderSizePixel = 0,
+    AutoButtonColor = false,
+}, systemCard)
+make("UICorner", {CornerRadius = UDim.new(0, 7)}, refreshMonitorButton)
+
+local monitorStartedAt = os.clock()
+local monitorFrameCount = 0
+local monitorElapsed = 0
+local monitorFps = 0
+local function refreshMonitor()
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local rig = humanoid and (humanoid.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15") or "—"
+    local health = humanoid and math.floor(humanoid.Health + 0.5) .. " HP" or "—"
+    local pingText = "—"
+    local ok, ping = pcall(function() return player:GetNetworkPing() end)
+    if ok and type(ping) == "number" then pingText = tostring(math.floor(ping * 1000 + 0.5)) .. " ms" end
+    local elapsed = math.floor(os.clock() - monitorStartedAt)
+    local minutes = math.floor(elapsed / 60)
+    local seconds = elapsed % 60
+    monitorValues.FPS.Text = tostring(monitorFps)
+    monitorValues.PING.Text = pingText
+    monitorValues.PLAYERS.Text = tostring(#game:GetService("Players"):GetPlayers())
+    monitorValues.HEALTH.Text = health
+    monitorValues.RIG.Text = rig
+    monitorValues.SESSION.Text = string.format("%02d:%02d", minutes, seconds)
+end
+
+refreshMonitorButton.Activated:Connect(refreshMonitor)
+local monitorConnection
+monitorConnection = RunService.RenderStepped:Connect(function(deltaTime)
+    monitorFrameCount += 1
+    monitorElapsed += deltaTime
+    if monitorElapsed >= 1 then
+        monitorFps = math.floor(monitorFrameCount / monitorElapsed + 0.5)
+        monitorFrameCount = 0
+        monitorElapsed = 0
+        refreshMonitor()
+    end
+end)
+
+-- Add the monitor as a first-class Ghost sidebar destination.
+local systemNav = make("TextButton", {
+    Name = "Nav_SYSTEM",
+    Position = UDim2.fromOffset(8, 384),
+    Size = UDim2.new(1, -16, 0, 48),
+    BackgroundColor3 = Color3.fromRGB(57, 63, 72),
+    BackgroundTransparency = 1,
+    Text = "",
+    BorderSizePixel = 0,
+    AutoButtonColor = false,
+}, sidebar)
+make("UICorner", {CornerRadius = UDim.new(0, 8)}, systemNav)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(12, 0),
+    Size = UDim2.fromOffset(34, 48),
+    Font = Enum.Font.GothamMedium,
+    Text = "◫",
+    TextColor3 = Color3.fromRGB(225, 232, 240),
+    TextSize = 20,
+}, systemNav)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(52, 0),
+    Size = UDim2.new(1, -58, 1, 0),
+    Font = Enum.Font.GothamBold,
+    Text = "SYSTEM",
+    TextColor3 = Color3.fromRGB(174, 183, 194),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, systemNav)
+local systemMarker = make("Frame", {
+    Position = UDim2.fromOffset(0, 8),
+    Size = UDim2.fromOffset(3, 32),
+    BackgroundColor3 = Color3.fromRGB(190, 201, 215),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+}, systemNav)
+systemNav.Activated:Connect(function()
+    for _, entry in ipairs(navButtons) do
+        entry.button.BackgroundTransparency = 1
+        entry.marker.BackgroundTransparency = 1
+    end
+    systemNav.BackgroundTransparency = 0.2
+    systemMarker.BackgroundTransparency = 0
+    scrollBody.CanvasPosition = Vector2.new(0, 1010)
+end)
+systemNav.MouseEnter:Connect(function()
+    TweenService:Create(systemNav, TweenInfo.new(0.14), {BackgroundTransparency = 0.5}):Play()
+end)
+systemNav.MouseLeave:Connect(function()
+    if scrollBody.CanvasPosition.Y < 980 then
+        TweenService:Create(systemNav, TweenInfo.new(0.16), {BackgroundTransparency = 1}):Play()
+    end
+end)
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 1250)
+refreshMonitor()
