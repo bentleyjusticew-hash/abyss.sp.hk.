@@ -576,91 +576,96 @@ end
 local function makeSonicBoom()
     if not flyRoot or not flyRoot.Parent then return end
     local now = os.clock()
-    -- Rapid repeat cadence while supersonic; visuals remain local to this client.
-    if now - lastBoomTime < 0.18 then return end
+    -- Keep the effect readable and lightweight during sustained boost.
+    if now - lastBoomTime < 0.26 then return end
     lastBoomTime = now
 
-    -- Layered local-only shockwave: pressure shell, expanding rings, radial streaks and a brief light pulse.
     local TweenService = game:GetService("TweenService")
     local Debris = game:GetService("Debris")
     local origin = flyRoot.Position
     local travel = flyCurrentVelocity.Magnitude > 1 and flyCurrentVelocity.Unit or flyRoot.CFrame.LookVector
     local forward = CFrame.lookAt(origin, origin + travel)
     local ringFrame = forward * CFrame.Angles(0, math.rad(90), 0)
+    local ice = Color3.fromRGB(226, 244, 255)
+    local blue = Color3.fromRGB(125, 198, 255)
 
-    local flash = Instance.new("Part")
-    flash.Name = "AbyssSonicFlash"
-    flash.Shape = Enum.PartType.Ball
-    flash.Material = Enum.Material.Neon
-    flash.Color = Color3.fromRGB(235, 246, 255)
-    flash.Transparency = 0.22
-    flash.Anchored = true
-    flash.CanCollide = false
-    flash.CanTouch = false
-    flash.CanQuery = false
-    flash.CastShadow = false
-    flash.Size = Vector3.new(2.5, 2.5, 2.5)
-    flash.CFrame = CFrame.new(origin)
-    flash.Parent = workspace
-    local light = Instance.new("PointLight")
-    light.Color = Color3.fromRGB(190, 225, 255)
-    light.Brightness = 8
-    light.Range = 26
-    light.Parent = flash
-    TweenService:Create(flash, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = Vector3.new(17, 17, 17), Transparency = 1
-    }):Play()
-    TweenService:Create(light, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-        Brightness = 0, Range = 0
-    }):Play()
-    Debris:AddItem(flash, 0.3)
-
-    for index = 1, 4 do
-        local diameter = 3 + index * 1.1
-        local ring = Instance.new("Part")
-        ring.Name = "AbyssSonicRing"
-        ring.Shape = Enum.PartType.Cylinder
-        ring.Material = Enum.Material.Neon
-        ring.Color = index % 2 == 0 and Color3.fromRGB(160, 215, 255) or Color3.fromRGB(248, 252, 255)
-        ring.Transparency = 0.08 + index * 0.07
-        ring.Anchored = true
-        ring.CanCollide = false
-        ring.CanTouch = false
-        ring.CanQuery = false
-        ring.CastShadow = false
-        ring.Size = Vector3.new(0.18, diameter, diameter)
-        ring.CFrame = ringFrame
-        ring.Parent = workspace
-        TweenService:Create(ring, TweenInfo.new(0.42 + index * 0.035, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-            Size = Vector3.new(0.08, 25 + index * 8, 25 + index * 8),
-            Transparency = 1
-        }):Play()
-        Debris:AddItem(ring, 0.58)
+    local function visualPart(name, shape, size, color, transparency, frame)
+        local part = Instance.new("Part")
+        part.Name = name
+        part.Shape = shape
+        part.Material = Enum.Material.Neon
+        part.Color = color
+        part.Transparency = transparency
+        part.Size = size
+        part.CFrame = frame
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanTouch = false
+        part.CanQuery = false
+        part.CastShadow = false
+        part.Parent = workspace
+        return part
     end
 
-    -- Eight short radial energy streaks give the burst a sharper silhouette.
-    for index = 1, 8 do
-        local angle = (math.pi * 2 / 8) * index
-        local direction = forward.RightVector * math.cos(angle) + forward.UpVector * math.sin(angle)
-        local streak = Instance.new("Part")
-        streak.Name = "AbyssSonicStreak"
-        streak.Material = Enum.Material.Neon
-        streak.Color = Color3.fromRGB(220, 240, 255)
-        streak.Transparency = 0.12
-        streak.Anchored = true
-        streak.CanCollide = false
-        streak.CanTouch = false
-        streak.CanQuery = false
-        streak.CastShadow = false
-        streak.Size = Vector3.new(0.1, 0.1, 2.8)
-        streak.CFrame = CFrame.lookAt(origin + direction * 1.5, origin + direction * 4.3)
-        streak.Parent = workspace
-        TweenService:Create(streak, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = Vector3.new(0.025, 0.025, 8),
-            Transparency = 1,
-            CFrame = CFrame.lookAt(origin + direction * 5, origin + direction * 13)
+    -- Bright core flash, followed by a soft expanding pressure shell.
+    local core = visualPart("AbyssSonicCore", Enum.PartType.Ball, Vector3.new(2, 2, 2), ice, 0.12, CFrame.new(origin))
+    local light = Instance.new("PointLight")
+    light.Color = blue
+    light.Brightness = 5
+    light.Range = 20
+    light.Parent = core
+    TweenService:Create(core, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Size = Vector3.new(22, 22, 22), Transparency = 1
+    }):Play()
+    TweenService:Create(light, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Brightness = 0, Range = 0
+    }):Play()
+    Debris:AddItem(core, 0.36)
+
+    local shell = visualPart("AbyssPressureShell", Enum.PartType.Ball, Vector3.new(3, 3, 3), blue, 0.68, CFrame.new(origin))
+    TweenService:Create(shell, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Size = Vector3.new(31, 31, 31), Transparency = 1
+    }):Play()
+    Debris:AddItem(shell, 0.43)
+
+    -- Three crisp expanding rings, offset slightly along the flight direction.
+    for index = 1, 3 do
+        local diameter = 4 + index * 1.5
+        local ring = visualPart(
+            "AbyssSonicRing",
+            Enum.PartType.Cylinder,
+            Vector3.new(0.2, diameter, diameter),
+            index == 2 and blue or ice,
+            0.08 + index * 0.08,
+            forward * CFrame.new(0, 0, -index * 0.45) * CFrame.Angles(0, math.rad(90), 0)
+        )
+        TweenService:Create(ring, TweenInfo.new(0.48 + index * 0.06, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = Vector3.new(0.07, 30 + index * 9, 30 + index * 9),
+            Transparency = 1
         }):Play()
-        Debris:AddItem(streak, 0.32)
+        Debris:AddItem(ring, 0.62)
+    end
+
+    -- Fine radial streaks create a sharp, starburst edge without filling the screen.
+    for index = 1, 12 do
+        local angle = (math.pi * 2 / 12) * index
+        local direction = forward.RightVector * math.cos(angle) + forward.UpVector * math.sin(angle)
+        local startPos = origin + direction * 2
+        local endPos = origin + direction * 5
+        local streak = visualPart(
+            "AbyssSonicStreak",
+            Enum.PartType.Block,
+            Vector3.new(0.07, 0.07, 2.6),
+            index % 3 == 0 and blue or ice,
+            0.12,
+            CFrame.lookAt(startPos, endPos)
+        )
+        TweenService:Create(streak, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Size = Vector3.new(0.025, 0.025, 7),
+            Transparency = 1,
+            CFrame = CFrame.lookAt(origin + direction * 6, origin + direction * 14)
+        }):Play()
+        Debris:AddItem(streak, 0.36)
     end
 end
 
