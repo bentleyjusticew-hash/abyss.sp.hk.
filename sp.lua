@@ -2177,7 +2177,7 @@ local function refreshGhostScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.max(0.28, math.min(viewport.X / 1440, viewport.Y / 820, 0.45))
+    panelScale.Scale = math.max(0.42, math.min(viewport.X / 1440, viewport.Y / 820, 0.68))
 end
 updatePanelScale = refreshGhostScale
 refreshGhostScale()
@@ -2693,3 +2693,21 @@ for _, control in ipairs({close, toggle}) do
     end)
 end
 scrollBody.CanvasSize = UDim2.fromOffset(1100, 1490)
+
+
+-- Final readability pass: keep text crisp and comfortably readable at the chosen window size.
+for _, item in ipairs(gui:GetDescendants()) do
+    if item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox") then
+        if item.TextSize > 0 then
+            if item.TextSize <= 9 then
+                item.TextSize = 12
+            elseif item.TextSize <= 12 then
+                item.TextSize = 14
+            elseif item.TextSize <= 16 then
+                item.TextSize = 17
+            else
+                item.TextSize = math.floor(item.TextSize * 1.08)
+            end
+        end
+    end
+end
