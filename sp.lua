@@ -513,9 +513,9 @@ local function applyThraggPose()
     if flyRig == "R6" then
         -- Arms hang low and sweep slightly behind the torso.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-12) + sway, math.rad(-7), math.rad(4)))
+            CFrame.Angles(math.rad(-44) + sway, math.rad(-18), math.rad(5)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-12) - sway, math.rad(7), math.rad(-4)))
+            CFrame.Angles(math.rad(-44) - sway, math.rad(18), math.rad(-5)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
         poseJoint("RootJoint", CFrame.Angles(flyLean, 0, 0))
@@ -523,11 +523,11 @@ local function applyThraggPose()
     else
         -- Keep upper arms low and fold forearms back close to the body.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-11) + sway, math.rad(-7), math.rad(4)))
+            CFrame.Angles(math.rad(-42) + sway, math.rad(-18), math.rad(5)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-11) - sway, math.rad(7), math.rad(-4)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-30), 0, math.rad(-2)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-30), 0, math.rad(2)))
+            CFrame.Angles(math.rad(-42) - sway, math.rad(18), math.rad(-5)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-48), 0, math.rad(-2)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-48), 0, math.rad(2)))
         poseJoint("RightWrist", CFrame.Angles(math.rad(12), 0, math.rad(-6)))
         poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
@@ -555,7 +555,7 @@ local function makeSonicBoom()
     local origin = flyRoot.Position
     local travel = flyCurrentVelocity.Magnitude > 1 and flyCurrentVelocity.Unit
         or flyRoot.CFrame.LookVector
-    local shockCFrame = CFrame.lookAt(origin, origin + travel) * CFrame.Angles(math.rad(90), 0, 0)
+    local shockCFrame = CFrame.lookAt(origin, origin + travel) * CFrame.Angles(0, math.rad(90), 0)
     for index = 1, 3 do
         local wave = Instance.new("Part")
         wave.Name = "AbyssSonicWave"
