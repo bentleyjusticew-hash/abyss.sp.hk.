@@ -991,6 +991,8 @@ end)
 -- This does not create a player list or browser; it only marks characters in-world.
 local espEnabled = false
 local espObjects = {}
+-- Session-only player list: players you add are highlighted distinctly in ESP.
+local addedPlayers = {}
 local espHeader = make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(16, 646),
@@ -1045,17 +1047,18 @@ local function addEsp(target)
     highlight.Name = "AbyssPlayerESP"
     highlight.Adornee = character
     highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.FillColor = Color3.fromRGB(229, 25, 45)
-    highlight.OutlineColor = Color3.fromRGB(255, 220, 225)
-    highlight.FillTransparency = 0.72
-    highlight.OutlineTransparency = 0.08
+    local isAdded = addedPlayers[target] == true
+    highlight.FillColor = isAdded and Color3.fromRGB(65, 205, 145) or Color3.fromRGB(115, 150, 255)
+    highlight.OutlineColor = isAdded and Color3.fromRGB(190, 255, 225) or Color3.fromRGB(225, 235, 255)
+    highlight.FillTransparency = 0.78
+    highlight.OutlineTransparency = 0.04
     highlight.Parent = character
 
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "AbyssDistanceTag"
     billboard.Adornee = head
-    billboard.Size = UDim2.fromOffset(150, 34)
-    billboard.StudsOffset = Vector3.new(0, 2.7, 0)
+    billboard.Size = UDim2.fromOffset(190, 42)
+    billboard.StudsOffset = Vector3.new(0, 3.1, 0)
     billboard.AlwaysOnTop = true
     billboard.MaxDistance = 1500
     billboard.Parent = playerGui
@@ -1063,13 +1066,13 @@ local function addEsp(target)
     local tag = Instance.new("TextLabel")
     tag.Name = "DistanceText"
     tag.Size = UDim2.fromScale(1, 1)
-    tag.BackgroundColor3 = Color3.fromRGB(8, 7, 10)
-    tag.BackgroundTransparency = 0.18
+    tag.BackgroundColor3 = Color3.fromRGB(10, 14, 20)
+    tag.BackgroundTransparency = 0.08
     tag.BorderSizePixel = 0
     tag.Font = Enum.Font.GothamBold
-    tag.TextSize = 11
-    tag.TextColor3 = Color3.fromRGB(255, 235, 238)
-    tag.TextStrokeTransparency = 0.7
+    tag.TextSize = 12
+    tag.TextColor3 = Color3.fromRGB(242, 247, 255)
+    tag.TextStrokeTransparency = 0.85
     tag.Parent = billboard
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 6)
@@ -1130,7 +1133,11 @@ RunService.Heartbeat:Connect(function()
         local targetRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
         if targetRoot and objects.tag and objects.tag.Parent then
             local distance = (localRoot.Position - targetRoot.Position).Magnitude
-            objects.tag.Text = string.format("%s  •  %d studs", target.DisplayName, math.floor(distance + 0.5))
+            local addedMark = addedPlayers[target] and "  ★ ADDED" or ""
+            objects.tag.Text = string.format("%s%s\n%d studs", target.DisplayName, addedMark, math.floor(distance + 0.5))
+            local isAdded = addedPlayers[target] == true
+            objects.highlight.FillColor = isAdded and Color3.fromRGB(65, 205, 145) or Color3.fromRGB(115, 150, 255)
+            objects.highlight.OutlineColor = isAdded and Color3.fromRGB(190, 255, 225) or Color3.fromRGB(225, 235, 255)
         end
     end
 end)
@@ -1352,23 +1359,49 @@ local function refreshPlayerBrowser()
             local healthText = humanoid and string.format("%d HP", math.floor(humanoid.Health + 0.5)) or "RESPAWNING"
             local row = make("TextButton", {
                 Name = target.Name,
-                Size = UDim2.new(1, -4, 0, 42),
-                BackgroundColor3 = Color3.fromRGB(31, 32, 38),
-                Text = string.format("  %s  @%s     |     %s     |     SPECTATE", target.DisplayName, target.Name, healthText),
-                TextColor3 = Color3.fromRGB(240, 240, 245),
-                TextSize = 10,
+                Size = UDim2.new(1, -4, 0, 46),
+                BackgroundColor3 = Color3.fromRGB(25, 31, 41),
+                Text = string.format("  %s  @%s  |  %s", target.DisplayName, target.Name, healthText),
+                TextColor3 = Color3.fromRGB(240, 245, 252),
+                TextSize = 11,
                 Font = Enum.Font.GothamSemibold,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
             }, playerList)
-            make("UICorner", {CornerRadius = UDim.new(0, 6)}, row)
+            make("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+            local addButton = make("TextButton", {
+                Name = "AddPlayer",
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -7, 0.5, 0),
+                Size = UDim2.fromOffset(72, 30),
+                BackgroundColor3 = addedPlayers[target] and Color3.fromRGB(28, 105, 77) or Color3.fromRGB(53, 65, 83),
+                Text = addedPlayers[target] and "★ ADDED" or "+ ADD",
+                TextColor3 = Color3.fromRGB(245, 250, 255),
+                TextSize = 10,
+                Font = Enum.Font.GothamBold,
+                BorderSizePixel = 0,
+                AutoButtonColor = true,
+            }, row)
+            make("UICorner", {CornerRadius = UDim.new(0, 7)}, addButton)
             row.Activated:Connect(function() spectatePlayer(target) end)
+            addButton.Activated:Connect(function()
+                addedPlayers[target] = not addedPlayers[target] or nil
+                local isAdded = addedPlayers[target] == true
+                addButton.Text = isAdded and "★ ADDED" or "+ ADD"
+                addButton.BackgroundColor3 = isAdded and Color3.fromRGB(28, 105, 77) or Color3.fromRGB(53, 65, 83)
+                playerCountLabel.Text = string.format("PLAYERS: %d   •   ADDED: %d", count, (function()
+                    local total = 0
+                    for _ in pairs(addedPlayers) do total += 1 end
+                    return total
+                end)())
+                if espEnabled then refreshEsp() end
+            end)
 
             if humanoid then
                 humanoid.HealthChanged:Connect(function(health)
                     if row.Parent then
-                        row.Text = string.format("  %s  @%s     |     %d HP     |     SPECTATE",
+                        row.Text = string.format("  %s  @%s  |  %d HP",
                             target.DisplayName, target.Name, math.floor(health + 0.5))
                     end
                 end)
@@ -1376,7 +1409,11 @@ local function refreshPlayerBrowser()
         end
     end
 
-    playerCountLabel.Text = string.format("PLAYERS IN SERVER: %d  //  SELECT A PLAYER TO SPECTATE", count)
+    local addedCount = 0
+    for target in pairs(addedPlayers) do
+        if not target.Parent then addedPlayers[target] = nil else addedCount += 1 end
+    end
+    playerCountLabel.Text = string.format("PLAYERS: %d   •   ADDED: %d   //   SELECT TO SPECTATE", count, addedCount)
     if spectateTarget and (not spectateTarget.Parent or not spectateTarget.Character
         or not spectateTarget.Character:FindFirstChildOfClass("Humanoid")) then
         restoreLocalCamera()
