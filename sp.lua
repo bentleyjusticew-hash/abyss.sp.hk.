@@ -483,20 +483,20 @@ local function applyThraggPose()
     if flyRig == "R6" then
         -- Sweep upper arms behind the torso and angle them inward.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-92) + sway, math.rad(-24), math.rad(18)))
+            CFrame.Angles(math.rad(-52) + sway, math.rad(-20), math.rad(12)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-92) - sway, math.rad(24), math.rad(-18)))
+            CFrame.Angles(math.rad(-52) - sway, math.rad(20), math.rad(-12)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
         poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
         -- R15 shoulders sweep back/in; elbows fold to bring forearms together.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-88) + sway, math.rad(-22), math.rad(16)))
+            CFrame.Angles(math.rad(-50) + sway, math.rad(-18), math.rad(11)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-88) - sway, math.rad(22), math.rad(-16)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-82), 0, math.rad(-8)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-82), 0, math.rad(8)))
+            CFrame.Angles(math.rad(-50) - sway, math.rad(18), math.rad(-11)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-68), 0, math.rad(-5)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-68), 0, math.rad(5)))
         poseJoint("RightWrist", CFrame.Angles(math.rad(12), 0, math.rad(-6)))
         poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
@@ -580,8 +580,8 @@ local function startThraggFly()
         if flatLook.Magnitude > 0.01 then
             -- Ease into a forward "locked-in" lean while W is held, then level out.
             local targetLean = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
-            local desiredLean = targetLean > 0 and math.rad(-28)
-                or (targetLean < 0 and math.rad(10) or 0)
+            local desiredLean = targetLean > 0 and math.rad(-48)
+                or (targetLean < 0 and math.rad(14) or 0)
             local blend = math.clamp(deltaTime * 8, 0, 1)
             flyLean += (desiredLean - flyLean) * blend
 
