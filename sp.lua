@@ -991,41 +991,50 @@ end)
 -- This does not create a player list or browser; it only marks characters in-world.
 local espEnabled = false
 local espObjects = {}
--- Session-only player list: players you add are highlighted distinctly in ESP.
 local addedPlayers = {}
+local espShowDistance = true
+local espShowHealth = true
+local espShowHighlight = true
+local ESP_MAX_DISTANCE = 600
+local espUpdateClock = 0
+
 local espHeader = make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(16, 646),
     Size = UDim2.fromOffset(350, 18),
     Font = Enum.Font.GothamBlack,
-    Text = "PLAYER ESP",
+    Text = "GHOST PLAYER ESP  //  LIVE STATUS",
     TextColor3 = red,
     TextSize = 12,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, panel)
 
-local espToggle = make("TextButton", {
-    Position = UDim2.fromOffset(16, 670),
-    Size = UDim2.fromOffset(170, 32),
-    BackgroundColor3 = Color3.fromRGB(30, 14, 18),
-    Text = "ESP  [OFF]",
-    TextColor3 = Color3.new(1, 1, 1),
-    Font = Enum.Font.GothamBold,
-    TextSize = 11,
-    BorderSizePixel = 0,
-}, panel)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, espToggle)
+local function makeEspOption(text, x, y)
+    local button = make("TextButton", {
+        Position = UDim2.fromOffset(x, y),
+        Size = UDim2.fromOffset(170, 29),
+        BackgroundColor3 = Color3.fromRGB(34, 42, 54),
+        Text = text,
+        TextColor3 = Color3.fromRGB(232, 239, 249),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+    }, panel)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+    make("UIStroke", {Color = Color3.fromRGB(110, 130, 155), Transparency = 0.55, Thickness = 1}, button)
+    return button
+end
 
-local espDistanceLabel = make("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(196, 670),
-    Size = UDim2.fromOffset(170, 32),
-    Font = Enum.Font.GothamSemibold,
-    Text = "DISTANCE: ON",
-    TextColor3 = Color3.fromRGB(205, 195, 200),
-    TextSize = 10,
-    TextXAlignment = Enum.TextXAlignment.Left,
-}, panel)
+local espToggle = makeEspOption("ESP  •  OFF", 16, 670)
+local espDistanceButton = makeEspOption("DISTANCE  •  ON", 196, 670)
+local espHealthButton = makeEspOption("HEALTH  •  ON", 16, 706)
+local espHighlightButton = makeEspOption("HIGHLIGHT  •  ON", 196, 706)
+
+local function setEspOption(button, label, enabled)
+    button.Text = label .. (enabled and "  •  ON" or "  •  OFF")
+    button.BackgroundColor3 = enabled and Color3.fromRGB(42, 76, 68) or Color3.fromRGB(34, 42, 54)
+end
 
 local function clearEsp(target)
     local objects = espObjects[target]
@@ -1035,50 +1044,112 @@ local function clearEsp(target)
     espObjects[target] = nil
 end
 
+local function getEspColor(target)
+    if addedPlayers[target] then
+        return Color3.fromRGB(68, 220, 158)
+    end
+    if player.Team ~= nil and target.Team == player.Team then
+        return Color3.fromRGB(92, 180, 255)
+    end
+    if target.Team ~= nil then
+        return target.TeamColor.Color
+    end
+    return Color3.fromRGB(174, 190, 255)
+end
+
 local function addEsp(target)
     if target == player or not espEnabled or not target.Character then return end
     clearEsp(target)
     local character = target.Character
-    local root = character:FindFirstChild("HumanoidRootPart")
     local head = character:FindFirstChild("Head")
-    if not root or not head then return end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if not head or not humanoid then return end
 
+    local tint = getEspColor(target)
     local highlight = Instance.new("Highlight")
-    highlight.Name = "AbyssPlayerESP"
+    highlight.Name = "GhostPlayerHighlight"
     highlight.Adornee = character
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    local isAdded = addedPlayers[target] == true
-    highlight.FillColor = isAdded and Color3.fromRGB(65, 205, 145) or Color3.fromRGB(115, 150, 255)
-    highlight.OutlineColor = isAdded and Color3.fromRGB(190, 255, 225) or Color3.fromRGB(225, 235, 255)
-    highlight.FillTransparency = 0.78
-    highlight.OutlineTransparency = 0.04
+    -- Keep the marker fair and readable: geometry occludes it through walls.
+    highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+    highlight.FillColor = tint
+    highlight.OutlineColor = tint:Lerp(Color3.new(1, 1, 1), 0.48)
+    highlight.FillTransparency = 0.86
+    highlight.OutlineTransparency = 0.12
+    highlight.Enabled = espShowHighlight
     highlight.Parent = character
 
     local billboard = Instance.new("BillboardGui")
-    billboard.Name = "AbyssDistanceTag"
+    billboard.Name = "GhostPlayerCard"
     billboard.Adornee = head
-    billboard.Size = UDim2.fromOffset(190, 42)
-    billboard.StudsOffset = Vector3.new(0, 3.1, 0)
-    billboard.AlwaysOnTop = true
-    billboard.MaxDistance = 1500
+    billboard.Size = UDim2.fromOffset(208, 58)
+    billboard.StudsOffset = Vector3.new(0, 3.25, 0)
+    billboard.AlwaysOnTop = false
+    billboard.MaxDistance = ESP_MAX_DISTANCE
+    billboard.LightInfluence = 0
     billboard.Parent = playerGui
 
-    local tag = Instance.new("TextLabel")
-    tag.Name = "DistanceText"
-    tag.Size = UDim2.fromScale(1, 1)
-    tag.BackgroundColor3 = Color3.fromRGB(10, 14, 20)
-    tag.BackgroundTransparency = 0.08
-    tag.BorderSizePixel = 0
-    tag.Font = Enum.Font.GothamBold
-    tag.TextSize = 12
-    tag.TextColor3 = Color3.fromRGB(242, 247, 255)
-    tag.TextStrokeTransparency = 0.85
-    tag.Parent = billboard
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
-    corner.Parent = tag
+    local card = Instance.new("Frame")
+    card.Name = "Card"
+    card.Size = UDim2.fromScale(1, 1)
+    card.BackgroundColor3 = Color3.fromRGB(9, 13, 19)
+    card.BackgroundTransparency = 0.12
+    card.BorderSizePixel = 0
+    card.Parent = billboard
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 7)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = tint
+    stroke.Transparency = 0.28
+    stroke.Thickness = 1
+    stroke.Parent = card
 
-    espObjects[target] = {highlight = highlight, billboard = billboard, tag = tag}
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Name = "Name"
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Position = UDim2.fromOffset(9, 4)
+    nameLabel.Size = UDim2.new(1, -18, 0, 20)
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.Text = target.DisplayName
+    nameLabel.TextColor3 = Color3.fromRGB(245, 248, 255)
+    nameLabel.TextSize = 12
+    nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    nameLabel.Parent = card
+
+    local infoLabel = Instance.new("TextLabel")
+    infoLabel.Name = "Info"
+    infoLabel.BackgroundTransparency = 1
+    infoLabel.Position = UDim2.fromOffset(9, 25)
+    infoLabel.Size = UDim2.new(1, -18, 0, 14)
+    infoLabel.Font = Enum.Font.GothamMedium
+    infoLabel.Text = "PLAYER"
+    infoLabel.TextColor3 = Color3.fromRGB(180, 193, 211)
+    infoLabel.TextSize = 10
+    infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+    infoLabel.Parent = card
+
+    local healthTrack = Instance.new("Frame")
+    healthTrack.Name = "HealthTrack"
+    healthTrack.Position = UDim2.fromOffset(9, 44)
+    healthTrack.Size = UDim2.new(1, -18, 0, 6)
+    healthTrack.BackgroundColor3 = Color3.fromRGB(48, 55, 66)
+    healthTrack.BorderSizePixel = 0
+    healthTrack.ClipsDescendants = true
+    healthTrack.Parent = card
+    Instance.new("UICorner", healthTrack).CornerRadius = UDim.new(1, 0)
+
+    local healthFill = Instance.new("Frame")
+    healthFill.Name = "HealthFill"
+    healthFill.Size = UDim2.fromScale(1, 1)
+    healthFill.BackgroundColor3 = Color3.fromRGB(75, 218, 145)
+    healthFill.BorderSizePixel = 0
+    healthFill.Parent = healthTrack
+    Instance.new("UICorner", healthFill).CornerRadius = UDim.new(1, 0)
+
+    espObjects[target] = {
+        highlight = highlight, billboard = billboard, card = card,
+        name = nameLabel, info = infoLabel, healthTrack = healthTrack,
+        healthFill = healthFill, stroke = stroke, character = character,
+    }
 end
 
 local function refreshEsp()
@@ -1089,10 +1160,8 @@ local function refreshEsp()
     for _, target in ipairs(Players:GetPlayers()) do
         if target ~= player then
             local objects = espObjects[target]
-            local character = target.Character
-            local head = character and character:FindFirstChild("Head")
-            if not objects or not objects.highlight.Parent or not objects.billboard.Parent
-                or objects.highlight.Adornee ~= character or objects.billboard.Adornee ~= head then
+            if not objects or objects.character ~= target.Character
+                or not objects.billboard.Parent or not objects.highlight.Parent then
                 addEsp(target)
             end
         end
@@ -1104,9 +1173,26 @@ end
 
 espToggle.Activated:Connect(function()
     espEnabled = not espEnabled
-    espToggle.Text = espEnabled and "ESP  [ON]" or "ESP  [OFF]"
-    espToggle.BackgroundColor3 = espEnabled and Color3.fromRGB(110, 11, 23) or Color3.fromRGB(30, 14, 18)
+    setEspOption(espToggle, "ESP", espEnabled)
     refreshEsp()
+end)
+espDistanceButton.Activated:Connect(function()
+    espShowDistance = not espShowDistance
+    setEspOption(espDistanceButton, "DISTANCE", espShowDistance)
+end)
+espHealthButton.Activated:Connect(function()
+    espShowHealth = not espShowHealth
+    setEspOption(espHealthButton, "HEALTH", espShowHealth)
+    for _, objects in pairs(espObjects) do
+        objects.healthTrack.Visible = espShowHealth
+    end
+end)
+espHighlightButton.Activated:Connect(function()
+    espShowHighlight = not espShowHighlight
+    setEspOption(espHighlightButton, "HIGHLIGHT", espShowHighlight)
+    for _, objects in pairs(espObjects) do
+        objects.highlight.Enabled = espShowHighlight
+    end
 end)
 
 Players.PlayerAdded:Connect(function(target)
@@ -1115,7 +1201,10 @@ Players.PlayerAdded:Connect(function(target)
         if espEnabled then addEsp(target) end
     end)
 end)
-Players.PlayerRemoving:Connect(clearEsp)
+Players.PlayerRemoving:Connect(function(target)
+    clearEsp(target)
+    addedPlayers[target] = nil
+end)
 for _, target in ipairs(Players:GetPlayers()) do
     if target ~= player then
         target.CharacterAdded:Connect(function()
@@ -1125,19 +1214,44 @@ for _, target in ipairs(Players:GetPlayers()) do
     end
 end
 
-RunService.Heartbeat:Connect(function()
+-- Throttled UI updates keep the card smooth without doing work every frame.
+RunService.Heartbeat:Connect(function(dt)
     if not espEnabled then return end
+    espUpdateClock += dt
+    if espUpdateClock < 0.1 then return end
+    espUpdateClock = 0
+
     local localRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if not localRoot then return end
+
     for target, objects in pairs(espObjects) do
-        local targetRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-        if targetRoot and objects.tag and objects.tag.Parent then
-            local distance = (localRoot.Position - targetRoot.Position).Magnitude
+        local character = target.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not root or not humanoid or not objects.card.Parent then
+            clearEsp(target)
+        else
+            local distance = (localRoot.Position - root.Position).Magnitude
+            objects.billboard.Enabled = distance <= ESP_MAX_DISTANCE
+            local tint = getEspColor(target)
+            objects.highlight.FillColor = tint
+            objects.highlight.OutlineColor = tint:Lerp(Color3.new(1, 1, 1), 0.48)
+            objects.highlight.Enabled = espShowHighlight
+            objects.stroke.Color = tint
+
             local addedMark = addedPlayers[target] and "  ★ ADDED" or ""
-            objects.tag.Text = string.format("%s%s\n%d studs", target.DisplayName, addedMark, math.floor(distance + 0.5))
-            local isAdded = addedPlayers[target] == true
-            objects.highlight.FillColor = isAdded and Color3.fromRGB(65, 205, 145) or Color3.fromRGB(115, 150, 255)
-            objects.highlight.OutlineColor = isAdded and Color3.fromRGB(190, 255, 225) or Color3.fromRGB(225, 235, 255)
+            local teamMark = (player.Team ~= nil and target.Team == player.Team) and "  •  TEAM" or ""
+            objects.name.Text = target.DisplayName .. addedMark
+            local distanceText = espShowDistance and string.format("  •  %d studs", math.floor(distance + 0.5)) or ""
+            local healthPercent = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
+            local healthText = espShowHealth and string.format("  •  %d%% HP", math.floor(healthPercent * 100 + 0.5)) or ""
+            objects.info.Text = (addedPlayers[target] and "★ TRACKED" or (target.Team and target.Team.Name or "PLAYER"))
+                .. teamMark .. distanceText .. healthText
+            objects.healthTrack.Visible = espShowHealth
+            objects.healthFill.Size = UDim2.fromScale(healthPercent, 1)
+            objects.healthFill.BackgroundColor3 = healthPercent <= 0.25
+                and Color3.fromRGB(255, 91, 102)
+                or (healthPercent <= 0.55 and Color3.fromRGB(255, 190, 83) or Color3.fromRGB(75, 218, 145))
         end
     end
 end)
