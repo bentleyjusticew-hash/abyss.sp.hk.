@@ -2457,3 +2457,211 @@ systemNav.MouseLeave:Connect(function()
 end)
 scrollBody.CanvasSize = UDim2.fromOffset(1100, 1250)
 refreshMonitor()
+
+
+-- GHOST THEME STUDIO // theme presets and animated section transitions.
+local themeCard = make("Frame", {
+    Name = "GhostThemeStudio",
+    Position = UDim2.fromOffset(570, 1240),
+    Size = UDim2.fromOffset(510, 188),
+    BackgroundColor3 = Color3.fromRGB(35, 40, 48),
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+}, scrollBody)
+make("UICorner", {CornerRadius = UDim.new(0, 12)}, themeCard)
+local themeStroke = make("UIStroke", {Color = Color3.fromRGB(137, 148, 162), Transparency = 0.22, Thickness = 1.3}, themeCard)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(18, 13),
+    Size = UDim2.new(1, -36, 0, 23),
+    Font = Enum.Font.GothamBlack,
+    Text = "GHOST THEME STUDIO",
+    TextColor3 = Color3.fromRGB(239, 243, 249),
+    TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, themeCard)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(18, 37),
+    Size = UDim2.new(1, -36, 0, 16),
+    Font = Enum.Font.Gotham,
+    Text = "CHOOSE AN ACCENT + SURFACE PROFILE",
+    TextColor3 = Color3.fromRGB(157, 169, 184),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, themeCard)
+
+local ghostThemes = {
+    {name="SILVER GHOST", accent=Color3.fromRGB(190, 204, 220), surface=Color3.fromRGB(37, 43, 52), edge=Color3.fromRGB(126, 143, 164)},
+    {name="ABYSS CRIMSON", accent=Color3.fromRGB(235, 54, 76), surface=Color3.fromRGB(43, 31, 38), edge=Color3.fromRGB(150, 69, 83)},
+    {name="ARCTIC BLUE", accent=Color3.fromRGB(72, 174, 255), surface=Color3.fromRGB(29, 41, 54), edge=Color3.fromRGB(74, 126, 169)},
+    {name="TOXIC JADE", accent=Color3.fromRGB(73, 224, 164), surface=Color3.fromRGB(29, 45, 41), edge=Color3.fromRGB(72, 147, 119)},
+}
+local themeButtons = {}
+local selectedTheme = 1
+local function applyGhostTheme(index)
+    selectedTheme = index
+    local theme = ghostThemes[index]
+    for _, button in ipairs(themeButtons) do
+        local active = button:GetAttribute("ThemeIndex") == index
+        button.BackgroundColor3 = active and theme.accent or Color3.fromRGB(27, 32, 39)
+        button.BackgroundTransparency = active and 0.06 or 0.12
+        button.TextColor3 = active and Color3.fromRGB(22, 27, 34) or Color3.fromRGB(221, 229, 239)
+        local stroke = button:FindFirstChildOfClass("UIStroke")
+        if stroke then
+            stroke.Color = active and theme.accent or Color3.fromRGB(100, 113, 130)
+            stroke.Transparency = active and 0.05 or 0.55
+        end
+    end
+    for _, object in ipairs(gui:GetDescendants()) do
+        if object:IsA("UIStroke") then
+            if object.Parent == themeCard then
+                object.Color = theme.edge
+            elseif object.Parent and object.Parent ~= panel and object.Parent ~= sidebar then
+                object.Color = theme.edge
+            end
+        elseif object:IsA("TextButton") and object.Name ~= "AbyssToggle" and object.Parent ~= themeCard then
+            if object.Name:match("^Nav_") then
+                object.BackgroundColor3 = theme.surface
+            elseif object.Parent and (object.Parent:IsA("Frame") or object.Parent:IsA("ScrollingFrame")) then
+                object.BackgroundColor3 = theme.surface
+            end
+        end
+    end
+    for _, entry in ipairs(navButtons) do
+        entry.marker.BackgroundColor3 = theme.accent
+        if entry == activeNav then
+            entry.button.BackgroundColor3 = theme.accent
+            entry.button.BackgroundTransparency = 0.2
+        end
+    end
+    systemMarker.BackgroundColor3 = theme.accent
+    themeStroke.Color = theme.edge
+    logoMark.BackgroundColor3 = theme.surface
+    for _, child in ipairs(logoMark:GetChildren()) do
+        if child:IsA("UIStroke") then child.Color = theme.accent end
+    end
+end
+
+for index, theme in ipairs(ghostThemes) do
+    local button = make("TextButton", {
+        Name = "Theme_" .. index,
+        Position = UDim2.fromOffset(18 + (index - 1) * 121, 76),
+        Size = UDim2.fromOffset(112, 62),
+        BackgroundColor3 = Color3.fromRGB(27, 32, 39),
+        BackgroundTransparency = 0.12,
+        Text = theme.name,
+        TextColor3 = Color3.fromRGB(221, 229, 239),
+        TextWrapped = true,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+    }, themeCard)
+    button:SetAttribute("ThemeIndex", index)
+    make("UICorner", {CornerRadius = UDim.new(0, 9)}, button)
+    make("UIStroke", {Color = theme.accent, Transparency = 0.42, Thickness = 1.2}, button)
+    themeButtons[#themeButtons + 1] = button
+    button.Activated:Connect(function() applyGhostTheme(index) end)
+    button.MouseEnter:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size=UDim2.fromOffset(114,64)}):Play()
+    end)
+    button.MouseLeave:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size=UDim2.fromOffset(112,62)}):Play()
+    end)
+end
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(18, 148),
+    Size = UDim2.new(1, -36, 0, 20),
+    Font = Enum.Font.Gotham,
+    Text = "Theme changes apply instantly for this session.",
+    TextColor3 = Color3.fromRGB(151, 163, 178),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, themeCard)
+applyGhostTheme(1)
+
+-- Theme Studio navigation entry.
+local themeNav = make("TextButton", {
+    Name = "Nav_THEMES",
+    Position = UDim2.fromOffset(8, 440),
+    Size = UDim2.new(1, -16, 0, 48),
+    BackgroundColor3 = Color3.fromRGB(37, 43, 52),
+    BackgroundTransparency = 1,
+    Text = "",
+    BorderSizePixel = 0,
+    AutoButtonColor = false,
+}, sidebar)
+make("UICorner", {CornerRadius = UDim.new(0, 8)}, themeNav)
+make("TextLabel", {
+    BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0),
+    Size = UDim2.fromOffset(34, 48), Font = Enum.Font.GothamMedium,
+    Text = "✦", TextColor3 = Color3.fromRGB(225, 232, 240), TextSize = 20,
+}, themeNav)
+make("TextLabel", {
+    BackgroundTransparency = 1, Position = UDim2.fromOffset(52, 0),
+    Size = UDim2.new(1, -58, 1, 0), Font = Enum.Font.GothamBold,
+    Text = "THEMES", TextColor3 = Color3.fromRGB(174, 183, 194),
+    TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+}, themeNav)
+local themeMarker = make("Frame", {
+    Position = UDim2.fromOffset(0, 8), Size = UDim2.fromOffset(3, 32),
+    BackgroundColor3 = Color3.fromRGB(190, 204, 220),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+}, themeNav)
+
+local sectionPositions = {
+    MOVEMENT=0, FLIGHT=170, VISUALS=740, PLAYERS=0, MUSIC=520,
+}
+for _, entry in ipairs(navButtons) do
+    entry.button.Activated:Connect(function()
+        systemMarker.BackgroundTransparency = 1
+        themeMarker.BackgroundTransparency = 1
+        TweenService:Create(scrollBody, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            CanvasPosition = Vector2.new(0, sectionPositions[entry.label] or 0)
+        }):Play()
+    end)
+end
+systemNav.Activated:Connect(function()
+    themeMarker.BackgroundTransparency = 1
+    TweenService:Create(scrollBody, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        CanvasPosition = Vector2.new(0, 1010)
+    }):Play()
+end)
+themeNav.Activated:Connect(function()
+    for _, entry in ipairs(navButtons) do
+        entry.button.BackgroundTransparency = 1
+        entry.marker.BackgroundTransparency = 1
+    end
+    systemMarker.BackgroundTransparency = 1
+    themeNav.BackgroundColor3 = ghostThemes[selectedTheme].accent
+    themeNav.BackgroundTransparency = 0.2
+    themeMarker.BackgroundTransparency = 0
+    TweenService:Create(scrollBody, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        CanvasPosition = Vector2.new(0, 1240)
+    }):Play()
+end)
+themeNav.MouseEnter:Connect(function()
+    TweenService:Create(themeNav, TweenInfo.new(0.14), {BackgroundTransparency=0.5}):Play()
+end)
+themeNav.MouseLeave:Connect(function()
+    if scrollBody.CanvasPosition.Y < 1200 then
+        TweenService:Create(themeNav, TweenInfo.new(0.16), {BackgroundTransparency=1}):Play()
+    end
+end)
+
+-- Smooth hover feedback for the close and floating launcher controls.
+for _, control in ipairs({close, toggle}) do
+    control.AutoButtonColor = false
+    local original = control.BackgroundColor3
+    control.MouseEnter:Connect(function()
+        TweenService:Create(control, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            BackgroundColor3 = Color3.fromRGB(ghostThemes[selectedTheme].accent.R * 255, ghostThemes[selectedTheme].accent.G * 255, ghostThemes[selectedTheme].accent.B * 255)
+        }):Play()
+    end)
+    control.MouseLeave:Connect(function()
+        TweenService:Create(control, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3=original}):Play()
+    end)
+end
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 1490)
