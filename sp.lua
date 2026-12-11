@@ -300,7 +300,6 @@ local extrasHeader = make("TextLabel", {
 local noclipEnabled = false
 local infiniteJumpEnabled = false
 local dashEnabled = false
-local sprintEnabled = false
 local noclipOriginal = {}
 local noclipConnection
 local dashReady = true
@@ -363,15 +362,6 @@ local dashButton = extraButton("DASH  [Q]  [OFF]", 16, 486, function()
     updateExtraButton(dashButton, "DASH  [Q]", dashEnabled)
 end)
 
-local sprintButton = extraButton("SPRINT  [SHIFT]  [OFF]", 196, 486, function()
-    sprintEnabled = not sprintEnabled
-    updateExtraButton(sprintButton, "SPRINT  [SHIFT]", sprintEnabled)
-    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-    if humanoid then
-        humanoid.WalkSpeed = sprintEnabled and 24 or (tonumber(speedBox.Text) or DEFAULT_SPEED)
-    end
-end)
-
 UserInputService.JumpRequest:Connect(function()
     if not infiniteJumpEnabled then return end
     local char = player.Character
@@ -383,12 +373,7 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
-    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-        if sprintEnabled then
-            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-            if humanoid then humanoid.WalkSpeed = 24 end
-        end
-    elseif input.KeyCode == Enum.KeyCode.Q and dashEnabled and dashReady then
+    if input.KeyCode == Enum.KeyCode.Q and dashEnabled and dashReady then
         local char = player.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
         local camera = workspace.CurrentCamera
@@ -400,15 +385,6 @@ UserInputService.InputBegan:Connect(function(input, processed)
                 root.AssemblyLinearVelocity = flat.Unit * 82 + Vector3.new(0, math.max(root.AssemblyLinearVelocity.Y, 8), 0)
             end
             task.delay(1.1, function() dashReady = true end)
-        end
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-        if sprintEnabled then
-            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-            if humanoid then humanoid.WalkSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED end
         end
     end
 end)
