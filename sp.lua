@@ -36,6 +36,9 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "AbyssPersonalControls"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.DisplayOrder = 10000
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Enabled = true
 gui.Parent = playerGui
 
 local function make(className, props, parent)
@@ -238,6 +241,10 @@ local toggle = make("TextButton", {
     Font = Enum.Font.GothamBlack,
     TextSize = 25,
     BorderSizePixel = 0,
+    Visible = true,
+    Active = true,
+    Selectable = true,
+    ZIndex = 1000,
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(1, 0)}, toggle)
 make("UIStroke", {Color = red, Thickness = 2}, toggle)
@@ -286,7 +293,8 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
     if processed then return end
-    if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
+    if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl
+        or input.KeyCode == Enum.KeyCode.F4 then
         setOpen(not panel.Visible)
     end
 end)
