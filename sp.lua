@@ -453,6 +453,24 @@ local flyTrail
 local flyTrailAttachments = {}
 local lastBoomTime = 0
 local normalFov = 70
+-- Small, short-lived camera impulse for each sonic boom.
+local boomShake = 0
+local boomShakeClock = 0
+RunService:BindToRenderStep("AbyssBoomCameraShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    if boomShake <= 0 then return end
+    boomShakeClock += dt
+    local amount = boomShake
+    local camera = workspace.CurrentCamera
+    if camera then
+        local t = boomShakeClock * 34
+        local x = (math.noise(t, 1, 0) - 0.5) * 2 * amount
+        local y = (math.noise(0, t, 2) - 0.5) * 2 * amount
+        camera.CFrame = camera.CFrame * CFrame.new(x, y, 0)
+            * CFrame.Angles(math.rad(y * 1.8), math.rad(x * 1.4), math.rad(x * 1.1))
+    end
+    boomShake = math.max(0, boomShake - dt * 2.8)
+    if boomShake == 0 then boomShakeClock = 0 end
+end)
 
 local flyTitle = make("TextLabel", {
     BackgroundTransparency = 1,
@@ -541,23 +559,23 @@ local function applyThraggPose()
     local sway = math.sin(os.clock() * 2.5) * math.rad(1.2)
 
     if flyRig == "R6" then
-        -- Arms sit low and angle inward to suggest the hands held behind the back.
+        -- Arms hang lower and fold inward so the hands sit around the waist.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-50) + sway, math.rad(-23), math.rad(13)))
+            CFrame.Angles(math.rad(-18) + sway, math.rad(-32), math.rad(48)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-50) - sway, math.rad(23), math.rad(-13)))
+            CFrame.Angles(math.rad(-18) - sway, math.rad(32), math.rad(-48)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-8), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-8), 0, math.rad(-2)))
         poseJoint("RootJoint", CFrame.Angles(flyLean, 0, flyBank))
         poseJoint("Neck", CFrame.Angles(math.rad(-8) - flyLean * 0.12, 0, -flyBank * 0.2))
     else
-        -- Upper arms angle back and inward; elbows tuck the forearms close to the waist.
+        -- Elbows bend inward and forearms settle across the front of the waist.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-52) + sway, math.rad(-24), math.rad(12)))
+            CFrame.Angles(math.rad(-18) + sway, math.rad(-30), math.rad(42)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-52) - sway, math.rad(24), math.rad(-12)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-58), 0, math.rad(-4)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-58), 0, math.rad(4)))
+            CFrame.Angles(math.rad(-18) - sway, math.rad(30), math.rad(-42)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-82), 0, math.rad(-10)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-82), 0, math.rad(10)))
         poseJoint("RightWrist", CFrame.Angles(math.rad(16), 0, math.rad(-8)))
         poseJoint("LeftWrist", CFrame.Angles(math.rad(16), 0, math.rad(8)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-7), 0, math.rad(2)))
@@ -579,6 +597,8 @@ local function makeSonicBoom()
     -- Keep the effect readable and lightweight during sustained boost.
     if now - lastBoomTime < 0.26 then return end
     lastBoomTime = now
+    boomShake = math.max(boomShake, 0.42)
+    boomShakeClock = 0
 
     local TweenService = game:GetService("TweenService")
     local Debris = game:GetService("Debris")
