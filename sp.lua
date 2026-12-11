@@ -1466,7 +1466,7 @@ activeNav = navButtons[1]
 
 
 -- ABYSS CLIENT EXPANSION // local-only quality-of-life and character presentation.
--- This remains a single LocalScript. Server-authoritative gameplay is intentionally untouched.
+-- This remains a single LocalScript. No server-only features are included: no admin actions on other players, persistence, remotes, or server commands. Player list and spectating are local camera/UI features only.
 local clientEnhancements = make("Frame", {
     Name = "ClientEnhancements",
     Position = UDim2.fromOffset(570, 540),
@@ -1634,10 +1634,16 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
+-- PROCEDURAL RUN / JUMP ANIMATIONS // local presentation only.
+-- Animator evaluates before PreSimulation; these additive transforms are applied once per frame,
+-- avoiding the old RenderStep transform accumulation.
 local gaitMotors = {}
 local gaitCharacter
 local gaitClock = 0
-local cameraBaseFov = 70
+local gaitBlend = 0
+local jumpBlend = 0
+local landingPulse = 0
+local previousHumanoidState = Enum.HumanoidStateType.Running
 local cameraSway = 0
 
 local function refreshGaitMotors(character)
@@ -1648,12 +1654,21 @@ local function refreshGaitMotors(character)
             gaitMotors[obj.Name] = obj
         end
     end
+    gaitClock = 0
+    gaitBlend = 0
+    jumpBlend = 0
+    landingPulse = 0
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    previousHumanoidState = humanoid and humanoid:GetState() or Enum.HumanoidStateType.Running
 end
 
-local function setGaitTransform(motorName, transform)
-    local motor = gaitMotors[motorName]
-    if motor and motor.Parent then
-        motor.Transform = motor.Transform * transform
+local function getGaitMotor(r6Name, r15Name)
+    return gaitMotors[r6Name] or gaitMotors[r15Name]
+end
+
+local function addJointPose(motor, pose, weight)
+    if motor and motor.Parent and weight > 0 then
+        motor.Transform = motor.Transform:Lerp(motor.Transform * pose, math.clamp(weight, 0, 1))
     end
 end
 
@@ -1663,64 +1678,90 @@ player.CharacterAdded:Connect(function(character)
     enhancements.stamina = 100
 end)
 
-RunService:BindToRenderStep("AbyssClientPresentation", Enum.RenderPriority.Character.Value + 1, function(dt)
-    dt = math.min(dt, 1/20)
+RunService.PreSimulation:Connect(function(dt)
+    dt = math.min(dt, 1 / 20)
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local root = character and character:FindFirstChild("HumanoidRootPart")
-    local isMoving = humanoid and humanoid.MoveDirection.Magnitude > 0.08
-    local wantsSprint = enhancements.sprint and (shiftHeld or UserInputService.TouchEnabled)
-    local sprinting = wantsSprint and isMoving and humanoid and humanoid.Health > 0 and not flying
+    if not humanoid or not root or gaitCharacter ~= character then return end
 
-    if humanoid then
-        local baseSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
-        if sprinting and enhancements.stamina > 0 then
-            enhancements.stamina = math.max(0, enhancements.stamina - 24 * dt)
-            humanoid.WalkSpeed = math.min(baseSpeed * 1.65, 60)
-        else
-            enhancements.stamina = math.min(100, enhancements.stamina + 16 * dt)
-            humanoid.WalkSpeed = baseSpeed
-        end
-        if enhancements.stamina <= 0 then
-            enhancements.sprint = false
-            setEnhancementButton("sprint", "SPRINT  [SHIFT]", false)
-        end
+    local moving = humanoid.MoveDirection.Magnitude > 0.08
+    local wantsSprint = enhancements.sprint and (shiftHeld or UserInputService.TouchEnabled)
+    local sprinting = wantsSprint and moving and humanoid.Health > 0 and not flying
+    local baseSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
+
+    if sprinting and enhancements.stamina > 0 then
+        enhancements.stamina = math.max(0, enhancements.stamina - 24 * dt)
+        humanoid.WalkSpeed = math.min(baseSpeed * 1.65, 60)
+    else
+        enhancements.stamina = math.min(100, enhancements.stamina + 16 * dt)
+        humanoid.WalkSpeed = baseSpeed
+    end
+    if enhancements.stamina <= 0 then
+        enhancements.sprint = false
+        setEnhancementButton("sprint", "SPRINT  [SHIFT]", false)
     end
 
     staminaFill.Size = UDim2.new(enhancements.stamina / 100, 0, 1, 0)
     staminaLabel.Text = "STAMINA  " .. tostring(math.floor(enhancements.stamina + 0.5)) .. "%"
-    
-    if enhancements.limbMotion and humanoid and root and gaitCharacter == character and not flying then
-        local moveAmount = humanoid.MoveDirection.Magnitude
-        gaitClock += dt * (sprinting and 13 or 8) * math.clamp(moveAmount, 0, 1)
-        local swing = math.sin(gaitClock) * math.rad(sprinting and 34 or 23) * moveAmount
-        local counter = math.sin(gaitClock + math.pi) * math.rad(sprinting and 34 or 23) * moveAmount
-        local bob = math.abs(math.cos(gaitClock)) * math.rad(3) * moveAmount
 
-        if gaitMotors["Right Shoulder"] then
-            setGaitTransform("Right Shoulder", CFrame.Angles(swing, 0, 0))
-            setGaitTransform("Left Shoulder", CFrame.Angles(counter, 0, 0))
-            setGaitTransform("Right Hip", CFrame.Angles(counter, 0, 0))
-            setGaitTransform("Left Hip", CFrame.Angles(swing, 0, 0))
-        else
-            setGaitTransform("RightShoulder", CFrame.Angles(swing, 0, 0))
-            setGaitTransform("LeftShoulder", CFrame.Angles(counter, 0, 0))
-            setGaitTransform("RightHip", CFrame.Angles(counter, 0, 0))
-            setGaitTransform("LeftHip", CFrame.Angles(swing, 0, 0))
-            setGaitTransform("RightElbow", CFrame.Angles(-math.abs(swing) * 0.22, 0, 0))
-            setGaitTransform("LeftElbow", CFrame.Angles(-math.abs(counter) * 0.22, 0, 0))
-        end
-        if not isMoving then gaitClock = gaitClock * 0.92 end
+    local state = humanoid:GetState()
+    if previousHumanoidState ~= Enum.HumanoidStateType.Landed
+        and state == Enum.HumanoidStateType.Landed then
+        landingPulse = 1
+    end
+    previousHumanoidState = state
+
+    local airborne = state == Enum.HumanoidStateType.Jumping
+        or state == Enum.HumanoidStateType.Freefall
+        or state == Enum.HumanoidStateType.FallingDown
+    local activeGait = enhancements.limbMotion and moving and not airborne and not flying
+    local targetGait = activeGait and 1 or 0
+    gaitBlend += (targetGait - gaitBlend) * math.min(dt * 11, 1)
+    local targetJump = airborne and not flying and 1 or 0
+    jumpBlend += (targetJump - jumpBlend) * math.min(dt * 9, 1)
+    landingPulse = math.max(0, landingPulse - dt * 3.8)
+
+    local speedFactor = sprinting and 1.35 or 1
+    gaitClock += dt * (sprinting and 14.5 or 9.5) * math.clamp(humanoid.MoveDirection.Magnitude, 0, 1)
+    local stride = math.sin(gaitClock)
+    local opposite = math.sin(gaitClock + math.pi)
+    local runAmount = math.rad(sprinting and 39 or 29)
+    local armSwing = stride * runAmount * gaitBlend
+    local oppositeArm = opposite * runAmount * gaitBlend
+    local legSwing = opposite * runAmount * gaitBlend
+    local oppositeLeg = stride * runAmount * gaitBlend
+
+    -- Jump: arms lift and open slightly, legs tuck; landing adds a quick soft compression.
+    local jumpArm = math.rad(-48) * jumpBlend
+    local jumpLeg = math.rad(34) * jumpBlend
+    local landing = landingPulse * math.rad(9)
+    local shoulderR = getGaitMotor("Right Shoulder", "RightShoulder")
+    local shoulderL = getGaitMotor("Left Shoulder", "LeftShoulder")
+    local hipR = getGaitMotor("Right Hip", "RightHip")
+    local hipL = getGaitMotor("Left Hip", "LeftHip")
+    local elbowR = gaitMotors.RightElbow
+    local elbowL = gaitMotors.LeftElbow
+
+    if not flying then
+        addJointPose(shoulderR, CFrame.Angles(armSwing + jumpArm, 0, math.rad(5) * jumpBlend), 1)
+        addJointPose(shoulderL, CFrame.Angles(oppositeArm + jumpArm, 0, math.rad(-5) * jumpBlend), 1)
+        addJointPose(hipR, CFrame.Angles(legSwing - jumpLeg + landing, 0, 0), 1)
+        addJointPose(hipL, CFrame.Angles(oppositeLeg - jumpLeg + landing, 0, 0), 1)
+        addJointPose(elbowR, CFrame.Angles(-math.abs(armSwing) * 0.2 - math.rad(16) * jumpBlend, 0, 0), 1)
+        addJointPose(elbowL, CFrame.Angles(-math.abs(oppositeArm) * 0.2 - math.rad(16) * jumpBlend, 0, 0), 1)
     end
 
     local camera = workspace.CurrentCamera
     if camera then
-        if enhancements.cameraEffects and humanoid and root and not flying then
-            local speedFactor = math.clamp(root.AssemblyLinearVelocity.Magnitude / 24, 0, 1)
-            cameraSway = cameraSway + (math.sin(os.clock() * 8) * 0.45 * speedFactor - cameraSway) * math.min(dt * 5, 1)
-            camera.FieldOfView = enhancements.fov + (sprinting and 5 or 0)
+        if enhancements.cameraEffects and not flying then
+            local horizontalSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+            local speedRatio = math.clamp(horizontalSpeed / 28, 0, 1)
+            local targetSway = moving and math.sin(os.clock() * (sprinting and 12 or 8)) * 0.55 * speedRatio or 0
+            cameraSway += (targetSway - cameraSway) * math.min(dt * 7, 1)
+            camera.FieldOfView = enhancements.fov + (sprinting and 5 or 0) + (airborne and 2 or 0)
         else
-            cameraSway = cameraSway * math.max(0, 1 - dt * 7)
+            cameraSway += (0 - cameraSway) * math.min(dt * 8, 1)
             camera.FieldOfView = enhancements.fov
         end
     end
