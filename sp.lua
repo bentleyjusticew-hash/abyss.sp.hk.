@@ -975,9 +975,11 @@ if UserInputService.TouchEnabled then
         return button
     end
 
-    touchButton("FLY", 6, 0, 58,
-        function() if not flying then startThraggFly() end end,
-        function() if flying then stopThraggFly() end end, true)
+    local mobileFlyToggle = touchButton("FLY", 6, 0, 58,
+        function() end, function() end, true)
+    mobileFlyToggle.Activated:Connect(function()
+        if flying then stopThraggFly() else startThraggFly() end
+    end)
     touchButton("W", 70, 0, 62, function() flyHeld.W = true end, function() flyHeld.W = false end, true)
     touchButton("A", 6, 54, 62, function() flyHeld.A = true end, function() flyHeld.A = false end)
     touchButton("S", 70, 54, 62, function() flyHeld.S = true end, function() flyHeld.S = false end)
