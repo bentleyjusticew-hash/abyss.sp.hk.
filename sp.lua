@@ -489,20 +489,20 @@ local function applyThraggPose()
     if flyRig == "R6" then
         -- Arms hang low and sweep slightly behind the torso.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-22) + sway, math.rad(-10), math.rad(7)))
+            CFrame.Angles(math.rad(-12) + sway, math.rad(-7), math.rad(4)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-22) - sway, math.rad(10), math.rad(-7)))
+            CFrame.Angles(math.rad(-12) - sway, math.rad(7), math.rad(-4)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
         poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
         -- Keep upper arms low and fold forearms back close to the body.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-20) + sway, math.rad(-9), math.rad(6)))
+            CFrame.Angles(math.rad(-11) + sway, math.rad(-7), math.rad(4)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-20) - sway, math.rad(9), math.rad(-6)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-42), 0, math.rad(-3)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-42), 0, math.rad(3)))
+            CFrame.Angles(math.rad(-11) - sway, math.rad(7), math.rad(-4)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-30), 0, math.rad(-2)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-30), 0, math.rad(2)))
         poseJoint("RightWrist", CFrame.Angles(math.rad(12), 0, math.rad(-6)))
         poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
@@ -527,34 +527,36 @@ local function makeSonicBoom()
     local TweenService = game:GetService("TweenService")
     local Debris = game:GetService("Debris")
     local origin = flyRoot.Position
+    local travel = flyCurrentVelocity.Magnitude > 1 and flyCurrentVelocity.Unit
+        or flyRoot.CFrame.LookVector
+    local shockCFrame = CFrame.lookAt(origin, origin + travel) * CFrame.Angles(math.rad(90), 0, 0)
     for index = 1, 3 do
         local wave = Instance.new("Part")
         wave.Name = "AbyssSonicWave"
-        wave.Shape = Enum.PartType.Ball
+        wave.Shape = Enum.PartType.Cylinder
         wave.Material = Enum.Material.Neon
-        wave.Color = index == 1 and Color3.fromRGB(255, 244, 220)
-            or Color3.fromRGB(255, 132, 45)
-        wave.Transparency = 0.22 + (index * 0.08)
+        wave.Color = Color3.fromRGB(245, 250, 255)
+        wave.Transparency = 0.12 + (index * 0.1)
         wave.Anchored = true
         wave.CanCollide = false
         wave.CanTouch = false
         wave.CanQuery = false
         wave.CastShadow = false
-        wave.Size = Vector3.new(1, 1, 1)
-        wave.CFrame = CFrame.new(origin)
+        wave.Size = Vector3.new(0.16, 2.5, 2.5)
+        wave.CFrame = shockCFrame
         wave.Parent = workspace
         TweenService:Create(wave,
-            TweenInfo.new(0.42 + index * 0.06, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-            {Size = Vector3.new(20 + index * 7, 20 + index * 7, 20 + index * 7), Transparency = 1}
+            TweenInfo.new(0.34 + index * 0.045, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            {Size = Vector3.new(0.12, 18 + index * 8, 18 + index * 8), Transparency = 1}
         ):Play()
-        Debris:AddItem(wave, 0.55)
+        Debris:AddItem(wave, 0.52)
     end
 
     local flash = Instance.new("Part")
     flash.Name = "AbyssSonicFlash"
     flash.Shape = Enum.PartType.Ball
     flash.Material = Enum.Material.Neon
-    flash.Color = Color3.fromRGB(255, 224, 185)
+    flash.Color = Color3.fromRGB(248, 252, 255)
     flash.Transparency = 0.35
     flash.Anchored = true
     flash.CanCollide = false
@@ -565,7 +567,7 @@ local function makeSonicBoom()
     flash.CFrame = CFrame.new(origin)
     flash.Parent = workspace
     local light = Instance.new("PointLight")
-    light.Color = Color3.fromRGB(255, 153, 74)
+    light.Color = Color3.fromRGB(235, 245, 255)
     light.Brightness = 5
     light.Range = 18
     light.Parent = flash
@@ -597,7 +599,7 @@ local function setFlyTrail(enabled)
             NumberSequenceKeypoint.new(0, 1.15),
             NumberSequenceKeypoint.new(1, 0)
         })
-        trail.Color = ColorSequence.new(Color3.fromRGB(255, 190, 125), Color3.fromRGB(255, 105, 35))
+        trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 225, 255))
         trail.Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.12),
             NumberSequenceKeypoint.new(1, 1)
@@ -694,6 +696,10 @@ local function startThraggFly()
         flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity,
             math.clamp(deltaTime * acceleration, 0, 1))
         flyVelocity.VectorVelocity = flyCurrentVelocity
+        -- Automatic white sonic booms during fast normal flight or boost, not only on Shift press.
+        if flyCurrentVelocity.Magnitude >= flySpeed * 0.88 then
+            makeSonicBoom()
+        end
         local speedRatio = math.clamp(flyCurrentVelocity.Magnitude / math.max(flySpeed, 1), 0, 2.35)
         local targetFov = normalFov + (boostHeld and 22 or 0) + math.max(0, speedRatio - 1) * 5
         camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(deltaTime * 6, 0, 1)
