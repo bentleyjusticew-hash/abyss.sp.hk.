@@ -2139,3 +2139,115 @@ end
 
 -- Keep the added workspace section reachable in the scroll canvas.
 scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
+
+
+-- GHOST DASHBOARD LAYOUT // wide glass workspace inspired by the approved concept.
+-- This is a presentation/layout pass; existing feature callbacks and state are preserved.
+panel.Size = UDim2.fromOffset(1440, 820)
+panel.Position = UDim2.new(0.5, -720, 0.5, -410)
+local function refreshGhostScale()
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    local viewport = camera.ViewportSize
+    panelScale.Scale = math.clamp(math.min(viewport.X / 1480, viewport.Y / 860), 0.30, 1)
+end
+updatePanelScale = refreshGhostScale
+refreshGhostScale()
+
+top.Size = UDim2.new(1, 0, 0, 68)
+top.BackgroundColor3 = Color3.fromRGB(72, 78, 87)
+sidebar.Position = UDim2.fromOffset(10, 82)
+sidebar.Size = UDim2.new(0, 176, 1, -92)
+sidebar.BackgroundColor3 = Color3.fromRGB(27, 31, 37)
+logoMark.Position = UDim2.fromOffset(69, 16)
+logoMark.Size = UDim2.fromOffset(38, 38)
+sidebarBrand.Position = UDim2.fromOffset(0, 59)
+sidebarBrand.Size = UDim2.new(1, 0, 0, 18)
+sidebarBrand.Text = "A B Y S S"
+sidebarBrand.TextSize = 11
+
+-- Convert the narrow icon rail into the wider icon-and-label navigation from the mockup.
+for index, entry in ipairs(navButtons) do
+    local button = entry.button
+    button.Position = UDim2.fromOffset(8, 104 + (index - 1) * 56)
+    button.Size = UDim2.new(1, -16, 0, 48)
+    for _, child in ipairs(button:GetChildren()) do
+        if child:IsA("TextLabel") then
+            if child.TextSize >= 15 then
+                child.Position = UDim2.fromOffset(12, 0)
+                child.Size = UDim2.fromOffset(34, 48)
+                child.TextSize = 20
+                child.TextXAlignment = Enum.TextXAlignment.Center
+            else
+                child.Position = UDim2.fromOffset(52, 0)
+                child.Size = UDim2.new(1, -58, 1, 0)
+                child.TextSize = 10
+                child.TextXAlignment = Enum.TextXAlignment.Left
+                child.Text = entry.label
+            end
+        elseif child:IsA("Frame") and child.Name ~= "UIStroke" then
+            child.Position = UDim2.fromOffset(0, 8)
+            child.Size = UDim2.fromOffset(3, 32)
+        end
+    end
+    button.BackgroundColor3 = Color3.fromRGB(57, 63, 72)
+end
+sidebarBrand.Visible = true
+
+scrollBody.Position = UDim2.fromOffset(198, 82)
+scrollBody.Size = UDim2.new(1, -210, 1, -92)
+scrollBody.ScrollBarThickness = 5
+scrollBody.ScrollBarImageColor3 = Color3.fromRGB(171, 181, 193)
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 1080)
+scrollBody.ScrollingDirection = Enum.ScrollingDirection.Y
+
+-- Balanced two-column dashboard: movement/flight on the left, live tools on the right.
+playerTools.Position = UDim2.fromOffset(570, 8)
+playerTools.Size = UDim2.fromOffset(510, 500)
+musicPanel.Position = UDim2.fromOffset(570, 522)
+musicPanel.Size = UDim2.fromOffset(510, 224)
+clientEnhancements.Position = UDim2.fromOffset(570, 758)
+clientEnhancements.Size = UDim2.fromOffset(510, 244)
+
+-- Keep navigation destinations aligned with the revised dashboard.
+for _, entry in ipairs(navButtons) do
+    if entry.label == "MOVEMENT" then
+        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 0) end)
+    elseif entry.label == "FLIGHT" then
+        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 170) end)
+    elseif entry.label == "VISUALS" then
+        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 740) end)
+    elseif entry.label == "PLAYERS" then
+        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 0) end)
+    elseif entry.label == "MUSIC" then
+        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 520) end)
+    end
+end
+
+-- Refined glass surfaces and legibility.
+for _, card in ipairs({playerTools, musicPanel, clientEnhancements}) do
+    card.BackgroundColor3 = Color3.fromRGB(34, 39, 47)
+    card.BackgroundTransparency = 0.12
+    local stroke = card:FindFirstChildOfClass("UIStroke")
+    if stroke then
+        stroke.Color = Color3.fromRGB(139, 149, 162)
+        stroke.Transparency = 0.24
+        stroke.Thickness = 1.35
+    end
+end
+for _, item in ipairs(gui:GetDescendants()) do
+    if item:IsA("TextLabel") then
+        if item.Text ~= "" and item.TextColor3.R < 0.25 and item.TextColor3.G < 0.25 then
+            item.TextColor3 = Color3.fromRGB(174, 183, 194)
+        end
+    elseif item:IsA("TextButton") and item.Name ~= "AbyssToggle" then
+        item.AutoButtonColor = false
+        item.BackgroundColor3 = Color3.fromRGB(65, 72, 82)
+        item.TextColor3 = Color3.fromRGB(237, 242, 248)
+    end
+end
+close.BackgroundColor3 = Color3.fromRGB(55, 61, 70)
+close.TextColor3 = Color3.fromRGB(245, 248, 252)
+toggle.BackgroundColor3 = Color3.fromRGB(27, 31, 37)
+toggleTip.BackgroundColor3 = Color3.fromRGB(31, 36, 43)
+toggleTip.TextColor3 = Color3.fromRGB(226, 233, 241)
