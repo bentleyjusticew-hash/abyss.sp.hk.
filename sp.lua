@@ -2951,6 +2951,7 @@ close.TextColor3 = Color3.fromRGB(242, 246, 252)
 
 
 
+task.spawn(function()
 -- THRAGG FORM: local-only cosmetic overlay (not replicated to other clients).
 local thraggEnabled = false
 local thraggParts = {}
@@ -3075,4 +3076,6 @@ end)
 player.CharacterAdded:Connect(function()
     task.wait(0.8)
     if thraggEnabled then applyThragg() end
+end)
+
 end)
