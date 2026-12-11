@@ -594,10 +594,9 @@ end
 local function makeSonicBoom()
     if not flyRoot or not flyRoot.Parent then return end
     local now = os.clock()
-    -- Keep the effect readable and lightweight during sustained boost.
     if now - lastBoomTime < 0.26 then return end
     lastBoomTime = now
-    boomShake = math.max(boomShake, 0.42)
+    boomShake = math.max(boomShake, 0.48)
     boomShakeClock = 0
 
     local TweenService = game:GetService("TweenService")
@@ -605,15 +604,15 @@ local function makeSonicBoom()
     local origin = flyRoot.Position
     local travel = flyCurrentVelocity.Magnitude > 1 and flyCurrentVelocity.Unit or flyRoot.CFrame.LookVector
     local forward = CFrame.lookAt(origin, origin + travel)
-    local ringFrame = forward * CFrame.Angles(0, math.rad(90), 0)
-    local ice = Color3.fromRGB(226, 244, 255)
-    local blue = Color3.fromRGB(125, 198, 255)
+    local white = Color3.fromRGB(250, 253, 255)
+    local ice = Color3.fromRGB(211, 239, 255)
+    local blue = Color3.fromRGB(132, 202, 255)
 
-    local function visualPart(name, shape, size, color, transparency, frame)
+    local function visualPart(name, shape, size, color, transparency, frame, material)
         local part = Instance.new("Part")
         part.Name = name
         part.Shape = shape
-        part.Material = Enum.Material.Neon
+        part.Material = material or Enum.Material.Neon
         part.Color = color
         part.Transparency = transparency
         part.Size = size
@@ -627,65 +626,79 @@ local function makeSonicBoom()
         return part
     end
 
-    -- Bright core flash, followed by a soft expanding pressure shell.
-    local core = visualPart("AbyssSonicCore", Enum.PartType.Ball, Vector3.new(2, 2, 2), ice, 0.12, CFrame.new(origin))
-    local light = Instance.new("PointLight")
-    light.Color = blue
-    light.Brightness = 5
-    light.Range = 20
-    light.Parent = core
-    TweenService:Create(core, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = Vector3.new(22, 22, 22), Transparency = 1
+    -- A crisp white flash gives the boom its unmistakable pressure-pop.
+    local flash = visualPart("GhostSonicFlash", Enum.PartType.Ball,
+        Vector3.new(2.5, 2.5, 2.5), white, 0.02, CFrame.new(origin))
+    local flashLight = Instance.new("PointLight")
+    flashLight.Color = white
+    flashLight.Brightness = 8
+    flashLight.Range = 26
+    flashLight.Shadows = false
+    flashLight.Parent = flash
+    TweenService:Create(flash, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Size = Vector3.new(18, 18, 18), Transparency = 1
     }):Play()
-    TweenService:Create(light, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+    TweenService:Create(flashLight, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
         Brightness = 0, Range = 0
     }):Play()
-    Debris:AddItem(core, 0.36)
+    Debris:AddItem(flash, 0.27)
 
-    local shell = visualPart("AbyssPressureShell", Enum.PartType.Ball, Vector3.new(3, 3, 3), blue, 0.68, CFrame.new(origin))
-    TweenService:Create(shell, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = Vector3.new(31, 31, 31), Transparency = 1
-    }):Play()
-    Debris:AddItem(shell, 0.43)
-
-    -- Three crisp expanding rings, offset slightly along the flight direction.
-    for index = 1, 3 do
-        local diameter = 4 + index * 1.5
-        local ring = visualPart(
-            "AbyssSonicRing",
-            Enum.PartType.Cylinder,
-            Vector3.new(0.2, diameter, diameter),
-            index == 2 and blue or ice,
-            0.08 + index * 0.08,
-            forward * CFrame.new(0, 0, -index * 0.45) * CFrame.Angles(0, math.rad(90), 0)
-        )
-        TweenService:Create(ring, TweenInfo.new(0.48 + index * 0.06, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-            Size = Vector3.new(0.07, 30 + index * 9, 30 + index * 9),
+    -- Layered expanding white air shells create a bright, soft-edged pressure wave.
+    local shellSpecs = {
+        {size = 3, finish = 38, color = white, transparency = 0.48, duration = 0.42},
+        {size = 2, finish = 30, color = ice, transparency = 0.62, duration = 0.52},
+        {size = 1.5, finish = 46, color = blue, transparency = 0.78, duration = 0.58},
+    }
+    for index, spec in ipairs(shellSpecs) do
+        local shell = visualPart("GhostPressureBloom", Enum.PartType.Ball,
+            Vector3.new(spec.size, spec.size, spec.size), spec.color, spec.transparency, CFrame.new(origin))
+        TweenService:Create(shell, TweenInfo.new(spec.duration, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = Vector3.new(spec.finish, spec.finish, spec.finish),
             Transparency = 1
         }):Play()
-        Debris:AddItem(ring, 0.62)
+        Debris:AddItem(shell, spec.duration + 0.06)
     end
 
-    -- Fine radial streaks create a sharp, starburst edge without filling the screen.
-    for index = 1, 12 do
-        local angle = (math.pi * 2 / 12) * index
-        local direction = forward.RightVector * math.cos(angle) + forward.UpVector * math.sin(angle)
-        local startPos = origin + direction * 2
-        local endPos = origin + direction * 5
-        local streak = visualPart(
-            "AbyssSonicStreak",
-            Enum.PartType.Block,
-            Vector3.new(0.07, 0.07, 2.6),
-            index % 3 == 0 and blue or ice,
-            0.12,
-            CFrame.lookAt(startPos, endPos)
-        )
-        TweenService:Create(streak, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            Size = Vector3.new(0.025, 0.025, 7),
-            Transparency = 1,
-            CFrame = CFrame.lookAt(origin + direction * 6, origin + direction * 14)
+    -- White shock front: a thin disc expands perpendicular to the flight path.
+    local discFrame = forward * CFrame.Angles(0, math.rad(90), 0)
+    local disc = visualPart("GhostWhiteShockFront", Enum.PartType.Cylinder,
+        Vector3.new(0.28, 5, 5), white, 0.12, discFrame)
+    TweenService:Create(disc, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Size = Vector3.new(0.08, 48, 48), Transparency = 1
+    }):Play()
+    Debris:AddItem(disc, 0.4)
+
+    -- Offset concentric rings add depth and a fast expanding edge.
+    for index = 1, 3 do
+        local diameter = 5 + index * 2
+        local ring = visualPart("GhostSonicRing", Enum.PartType.Cylinder,
+            Vector3.new(0.14, diameter, diameter),
+            index == 2 and blue or white,
+            0.12 + index * 0.08,
+            forward * CFrame.new(0, 0, -index * 0.55) * CFrame.Angles(0, math.rad(90), 0))
+        TweenService:Create(ring, TweenInfo.new(0.42 + index * 0.045, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = Vector3.new(0.045, 34 + index * 8, 34 + index * 8),
+            Transparency = 1
         }):Play()
-        Debris:AddItem(streak, 0.36)
+        Debris:AddItem(ring, 0.58)
+    end
+
+    -- Short white pressure rays shoot outward, then dissolve cleanly.
+    for index = 1, 16 do
+        local angle = (math.pi * 2 / 16) * index
+        local direction = forward.RightVector * math.cos(angle) + forward.UpVector * math.sin(angle)
+        local startPos = origin + direction * 2.5
+        local streak = visualPart("GhostPressureRay", Enum.PartType.Block,
+            Vector3.new(0.055, 0.055, 2.8),
+            index % 4 == 0 and ice or white,
+            0.08,
+            CFrame.lookAt(startPos, startPos + direction))
+        TweenService:Create(streak, TweenInfo.new(0.27, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Size = Vector3.new(0.02, 0.02, 8),
+            Transparency = 1,
+            CFrame = CFrame.lookAt(origin + direction * 7, origin + direction * 15)
+        }):Play()
+        Debris:AddItem(streak, 0.34)
     end
 end
 
@@ -993,7 +1006,6 @@ local espEnabled = false
 local espObjects = {}
 local addedPlayers = {}
 local espShowDistance = true
-local espShowHealth = true
 local espShowHighlight = true
 local ESP_MAX_DISTANCE = 600
 local espUpdateClock = 0
@@ -1028,8 +1040,7 @@ end
 
 local espToggle = makeEspOption("ESP  •  OFF", 16, 670)
 local espDistanceButton = makeEspOption("DISTANCE  •  ON", 196, 670)
-local espHealthButton = makeEspOption("HEALTH  •  ON", 16, 706)
-local espHighlightButton = makeEspOption("HIGHLIGHT  •  ON", 196, 706)
+local espHighlightButton = makeEspOption("HIGHLIGHT  •  ON", 16, 706)
 
 local function setEspOption(button, label, enabled)
     button.Text = label .. (enabled and "  •  ON" or "  •  OFF")
@@ -1062,14 +1073,13 @@ local function addEsp(target)
     clearEsp(target)
     local character = target.Character
     local head = character:FindFirstChild("Head")
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    if not head or not humanoid then return end
+    if not head then return end
 
     local tint = getEspColor(target)
     local highlight = Instance.new("Highlight")
     highlight.Name = "GhostPlayerHighlight"
     highlight.Adornee = character
-    -- Keep the marker fair and readable: geometry occludes it through walls.
+    -- Markers respect world geometry and do not show through walls.
     highlight.DepthMode = Enum.HighlightDepthMode.Occluded
     highlight.FillColor = tint
     highlight.OutlineColor = tint:Lerp(Color3.new(1, 1, 1), 0.48)
@@ -1081,8 +1091,8 @@ local function addEsp(target)
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "GhostPlayerCard"
     billboard.Adornee = head
-    billboard.Size = UDim2.fromOffset(208, 58)
-    billboard.StudsOffset = Vector3.new(0, 3.25, 0)
+    billboard.Size = UDim2.fromOffset(208, 48)
+    billboard.StudsOffset = Vector3.new(0, 3.15, 0)
     billboard.AlwaysOnTop = false
     billboard.MaxDistance = ESP_MAX_DISTANCE
     billboard.LightInfluence = 0
@@ -1105,8 +1115,8 @@ local function addEsp(target)
     local nameLabel = Instance.new("TextLabel")
     nameLabel.Name = "Name"
     nameLabel.BackgroundTransparency = 1
-    nameLabel.Position = UDim2.fromOffset(9, 4)
-    nameLabel.Size = UDim2.new(1, -18, 0, 20)
+    nameLabel.Position = UDim2.fromOffset(9, 5)
+    nameLabel.Size = UDim2.new(1, -18, 0, 19)
     nameLabel.Font = Enum.Font.GothamBold
     nameLabel.Text = target.DisplayName
     nameLabel.TextColor3 = Color3.fromRGB(245, 248, 255)
@@ -1127,28 +1137,9 @@ local function addEsp(target)
     infoLabel.TextXAlignment = Enum.TextXAlignment.Left
     infoLabel.Parent = card
 
-    local healthTrack = Instance.new("Frame")
-    healthTrack.Name = "HealthTrack"
-    healthTrack.Position = UDim2.fromOffset(9, 44)
-    healthTrack.Size = UDim2.new(1, -18, 0, 6)
-    healthTrack.BackgroundColor3 = Color3.fromRGB(48, 55, 66)
-    healthTrack.BorderSizePixel = 0
-    healthTrack.ClipsDescendants = true
-    healthTrack.Parent = card
-    Instance.new("UICorner", healthTrack).CornerRadius = UDim.new(1, 0)
-
-    local healthFill = Instance.new("Frame")
-    healthFill.Name = "HealthFill"
-    healthFill.Size = UDim2.fromScale(1, 1)
-    healthFill.BackgroundColor3 = Color3.fromRGB(75, 218, 145)
-    healthFill.BorderSizePixel = 0
-    healthFill.Parent = healthTrack
-    Instance.new("UICorner", healthFill).CornerRadius = UDim.new(1, 0)
-
     espObjects[target] = {
         highlight = highlight, billboard = billboard, card = card,
-        name = nameLabel, info = infoLabel, healthTrack = healthTrack,
-        healthFill = healthFill, stroke = stroke, character = character,
+        name = nameLabel, info = infoLabel, stroke = stroke, character = character,
     }
 end
 
@@ -1180,13 +1171,6 @@ espDistanceButton.Activated:Connect(function()
     espShowDistance = not espShowDistance
     setEspOption(espDistanceButton, "DISTANCE", espShowDistance)
 end)
-espHealthButton.Activated:Connect(function()
-    espShowHealth = not espShowHealth
-    setEspOption(espHealthButton, "HEALTH", espShowHealth)
-    for _, objects in pairs(espObjects) do
-        objects.healthTrack.Visible = espShowHealth
-    end
-end)
 espHighlightButton.Activated:Connect(function()
     espShowHighlight = not espShowHighlight
     setEspOption(espHighlightButton, "HIGHLIGHT", espShowHighlight)
@@ -1214,7 +1198,7 @@ for _, target in ipairs(Players:GetPlayers()) do
     end
 end
 
--- Throttled UI updates keep the card smooth without doing work every frame.
+-- Throttled updates keep the name cards responsive without per-frame UI work.
 RunService.Heartbeat:Connect(function(dt)
     if not espEnabled then return end
     espUpdateClock += dt
@@ -1227,8 +1211,7 @@ RunService.Heartbeat:Connect(function(dt)
     for target, objects in pairs(espObjects) do
         local character = target.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if not root or not humanoid or not objects.card.Parent then
+        if not root or not objects.card.Parent then
             clearEsp(target)
         else
             local distance = (localRoot.Position - root.Position).Magnitude
@@ -1240,18 +1223,10 @@ RunService.Heartbeat:Connect(function(dt)
             objects.stroke.Color = tint
 
             local addedMark = addedPlayers[target] and "  ★ ADDED" or ""
-            local teamMark = (player.Team ~= nil and target.Team == player.Team) and "  •  TEAM" or ""
-            objects.name.Text = target.DisplayName .. addedMark
+            local teamName = target.Team and target.Team.Name or "PLAYER"
             local distanceText = espShowDistance and string.format("  •  %d studs", math.floor(distance + 0.5)) or ""
-            local healthPercent = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
-            local healthText = espShowHealth and string.format("  •  %d%% HP", math.floor(healthPercent * 100 + 0.5)) or ""
-            objects.info.Text = (addedPlayers[target] and "★ TRACKED" or (target.Team and target.Team.Name or "PLAYER"))
-                .. teamMark .. distanceText .. healthText
-            objects.healthTrack.Visible = espShowHealth
-            objects.healthFill.Size = UDim2.fromScale(healthPercent, 1)
-            objects.healthFill.BackgroundColor3 = healthPercent <= 0.25
-                and Color3.fromRGB(255, 91, 102)
-                or (healthPercent <= 0.55 and Color3.fromRGB(255, 190, 83) or Color3.fromRGB(75, 218, 145))
+            objects.name.Text = target.DisplayName .. addedMark
+            objects.info.Text = teamName .. distanceText
         end
     end
 end)
