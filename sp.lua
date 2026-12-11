@@ -49,6 +49,18 @@ local panel = make("Frame", {
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 make("UIStroke", {Color = red, Thickness = 1.6, Transparency = 0.08}, panel)
+local panelScale = make("UIScale", {Scale = 1}, panel)
+local function updatePanelScale()
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    local viewport = camera.ViewportSize
+    panelScale.Scale = math.clamp(math.min(viewport.X / 980, viewport.Y / 640), 0.38, 1)
+end
+updatePanelScale()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(updatePanelScale)
+if workspace.CurrentCamera then
+    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updatePanelScale)
+end
 make("UIGradient", {
     Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 26, 30)),
@@ -403,6 +415,7 @@ local flyRig = "Unknown"
 local flyMotors = {}
 local flyRenderConnection
 local flyHeld = {W=false, A=false, S=false, D=false}
+local flyTouchUp, flyTouchDown, flyTouchBoost = false, false, false
 local flyLean = 0
 local flyCurrentVelocity = Vector3.zero
 local flyBoosting = false
@@ -442,6 +455,17 @@ local flySpeedLabel = make("TextLabel", {
     Text = "FLIGHT SPEED: 75",
     TextColor3 = Color3.fromRGB(225, 225, 230),
     TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local flyStatusLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 342),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.GothamSemibold,
+    Text = "STATUS: STANDBY",
+    TextColor3 = Color3.fromRGB(175, 180, 190),
+    TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, panel)
 
@@ -494,6 +518,7 @@ local function applyThraggPose()
             CFrame.Angles(math.rad(-12) - sway, math.rad(7), math.rad(-4)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
+        poseJoint("RootJoint", CFrame.Angles(flyLean, 0, 0))
         poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
         -- Keep upper arms low and fold forearms back close to the body.
@@ -507,6 +532,7 @@ local function applyThraggPose()
         poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
         poseJoint("LeftHip", CFrame.Angles(math.rad(-3), 0, math.rad(-2)))
+        poseJoint("Waist", CFrame.Angles(flyLean, 0, 0))
         poseJoint("Neck", CFrame.Angles(math.rad(-7), 0, 0))
     end
 end
@@ -624,6 +650,8 @@ local function stopThraggFly()
     if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = normalFov end
     flyToggle.Text = "ENABLE THRAGG FLY  [F]"
     flyToggle.BackgroundColor3 = Color3.fromRGB(178, 83, 25)
+    flyStatusLabel.Text = "STATUS: STANDBY"
+    flyStatusLabel.TextColor3 = Color3.fromRGB(175, 180, 190)
     if flyRenderConnection then flyRenderConnection:Disconnect(); flyRenderConnection = nil end
     if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
     if flyOrientation then flyOrientation:Destroy(); flyOrientation = nil end
@@ -646,6 +674,8 @@ local function startThraggFly()
     setFlyTrail(true)
     flyToggle.Text = "DISABLE THRAGG FLY  [F]"
     flyToggle.BackgroundColor3 = Color3.fromRGB(190, 103, 32)
+    flyStatusLabel.Text = "STATUS: FLIGHT ACTIVE"
+    flyStatusLabel.TextColor3 = Color3.fromRGB(255, 170, 90)
     flyHumanoid.AutoRotate = false
     flyHumanoid.PlatformStand = true
 
@@ -665,7 +695,7 @@ local function startThraggFly()
     flyOrientation.Name = "AbyssThraggOrientation"
     flyOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
     flyOrientation.Attachment0 = flyAttachment
-    flyOrientation.Responsiveness = 18
+    flyOrientation.Responsiveness = 30
     flyOrientation.MaxTorque = math.huge
     flyOrientation.Parent = flyRoot
 
@@ -676,49 +706,52 @@ local function startThraggFly()
         local camera = workspace.CurrentCamera
         if not camera then return end
 
+        -- Camera-relative flight with independent vertical input and normalized diagonals.
+        local look = camera.CFrame.LookVector
+        local right = camera.CFrame.RightVector
         local direction = Vector3.zero
-        if flyHeld.W then direction += camera.CFrame.LookVector end
-        if flyHeld.S then direction -= camera.CFrame.LookVector end
-        if flyHeld.D then direction += camera.CFrame.RightVector end
-        if flyHeld.A then direction -= camera.CFrame.RightVector end
-        if direction.Magnitude > 0 then direction = direction.Unit end
+        if flyHeld.W then direction += look end
+        if flyHeld.S then direction -= look end
+        if flyHeld.D then direction += right end
+        if flyHeld.A then direction -= right end
 
-        local vertical = (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)
-            - (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
+        local vertical = ((UserInputService:IsKeyDown(Enum.KeyCode.Space) or flyTouchUp) and 1 or 0)
+            - ((UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or flyTouchDown) and 1 or 0)
         local boostHeld = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
-            or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+            or UserInputService:IsKeyDown(Enum.KeyCode.RightShift) or flyTouchBoost
         if boostHeld and not flyBoosting then makeSonicBoom() end
         flyBoosting = boostHeld
+
+        direction += Vector3.new(0, vertical, 0)
+        if direction.Magnitude > 1 then direction = direction.Unit end
         local maxSpeed = flySpeed * (boostHeld and 2.35 or 1)
-        local desiredVelocity = direction * maxSpeed + Vector3.new(0, vertical * maxSpeed, 0)
-        -- Stronger acceleration/deceleration gives flight a heavier, more controlled feel.
-        local acceleration = boostHeld and 8.5 or 4.2
-        flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity,
-            math.clamp(deltaTime * acceleration, 0, 1))
+        local desiredVelocity = direction * maxSpeed
+
+        -- Frame-rate-independent acceleration and firm braking.
+        local moving = direction.Magnitude > 0.01
+        local acceleration = boostHeld and 5.5 or (moving and 10 or 13)
+        local alpha = 1 - math.exp(-acceleration * deltaTime)
+        flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity, alpha)
         flyVelocity.VectorVelocity = flyCurrentVelocity
-        -- Automatic white sonic booms during fast normal flight or boost, not only on Shift press.
-        if flyCurrentVelocity.Magnitude >= flySpeed * 0.88 then
-            makeSonicBoom()
-        end
-        local speedRatio = math.clamp(flyCurrentVelocity.Magnitude / math.max(flySpeed, 1), 0, 2.35)
-        local targetFov = normalFov + (boostHeld and 22 or 0) + math.max(0, speedRatio - 1) * 5
-        camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(deltaTime * 6, 0, 1)
 
-        local look = camera.CFrame.LookVector
-        local flatLook = Vector3.new(look.X, math.max(-0.25, look.Y), look.Z)
+        local currentSpeed = flyCurrentVelocity.Magnitude
+        if currentSpeed >= flySpeed * 0.92 then makeSonicBoom() end
+        local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, 2.35)
+        local targetFov = normalFov + (boostHeld and 24 or 0) + math.max(0, speedRatio - 1) * 7
+        camera.FieldOfView += (targetFov - camera.FieldOfView) * (1 - math.exp(-7 * deltaTime))
+
+        -- Keep the root upright and yaw-aligned; animate the torso for the forward lean.
+        local flatLook = Vector3.new(look.X, 0, look.Z)
         if flatLook.Magnitude > 0.01 then
-            -- Ease into a forward "locked-in" lean while W is held, then level out.
-            local targetLean = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
-            local desiredLean = targetLean > 0 and math.rad(-58)
-                or (targetLean < 0 and math.rad(18) or 0)
-            local blend = math.clamp(deltaTime * 8, 0, 1)
-            flyLean += (desiredLean - flyLean) * blend
-
-            flyOrientation.CFrame =
-                CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
-                * CFrame.Angles(flyLean, 0, 0)
+            flyOrientation.CFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
         end
-    end)
+
+        local leanTarget = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
+        local desiredLean = leanTarget > 0 and math.rad(-32)
+            or (leanTarget < 0 and math.rad(12) or 0)
+        flyLean += (desiredLean - flyLean) * (1 - math.exp(-9 * deltaTime))
+        local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
+        flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)    end)
 end
 
 local function bindFlyCharacter(char)
@@ -855,7 +888,7 @@ local scrollBody = make("ScrollingFrame", {
     BorderSizePixel = 0,
     ScrollBarThickness = 7,
     ScrollBarImageColor3 = red,
-    CanvasSize = UDim2.fromOffset(0, 700),
+    CanvasSize = UDim2.fromOffset(0, 760),
     AutomaticCanvasSize = Enum.AutomaticSize.None,
     ScrollingDirection = Enum.ScrollingDirection.Y,
     Active = true,
@@ -904,4 +937,48 @@ for _, child in ipairs(panel:GetChildren()) do
         child.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset - 49)
         child.Parent = scrollBody
     end
+end
+
+
+-- MOBILE FLIGHT PAD // hold a direction to steer; release to stop.
+if UserInputService.TouchEnabled then
+    local touchPad = make("Frame", {
+        Name = "AbyssFlightTouchPad",
+        AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -16, 1, -24),
+        Size = UDim2.fromOffset(204, 164),
+        BackgroundTransparency = 1,
+    }, gui)
+
+    local function touchButton(label, x, y, width, onDown, onUp, accent)
+        local button = make("TextButton", {
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(width, 46),
+            BackgroundColor3 = accent and Color3.fromRGB(139, 70, 29) or Color3.fromRGB(24, 26, 31),
+            BackgroundTransparency = 0.1,
+            Text = label,
+            TextColor3 = Color3.new(1, 1, 1),
+            TextSize = 12,
+            Font = Enum.Font.GothamBold,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+        }, touchPad)
+        make("UICorner", {CornerRadius = UDim.new(0, 8)}, button)
+        make("UIStroke", {Color = red, Transparency = 0.25, Thickness = 1}, button)
+        button.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then onDown() end
+        end)
+        button.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then onUp() end
+        end)
+        return button
+    end
+
+    touchButton("W", 70, 0, 62, function() flyHeld.W = true end, function() flyHeld.W = false end, true)
+    touchButton("A", 6, 54, 62, function() flyHeld.A = true end, function() flyHeld.A = false end)
+    touchButton("S", 70, 54, 62, function() flyHeld.S = true end, function() flyHeld.S = false end)
+    touchButton("D", 134, 54, 62, function() flyHeld.D = true end, function() flyHeld.D = false end)
+    touchButton("UP", 6, 108, 62, function() flyTouchUp = true end, function() flyTouchUp = false end)
+    touchButton("DOWN", 70, 108, 62, function() flyTouchDown = true end, function() flyTouchDown = false end)
+    touchButton("BOOST", 134, 108, 62, function() flyTouchBoost = true end, function() flyTouchBoost = false end, true)
 end
