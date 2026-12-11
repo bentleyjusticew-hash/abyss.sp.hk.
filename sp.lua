@@ -889,6 +889,155 @@ resetFov.Activated:Connect(function()
 end)
 
 
+
+-- ABYSS ESP // local visual aid for your own Roblox experience.
+-- This does not create a player list or browser; it only marks characters in-world.
+local espEnabled = false
+local espObjects = {}
+local espHeader = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 646),
+    Size = UDim2.fromOffset(350, 18),
+    Font = Enum.Font.GothamBlack,
+    Text = "PLAYER ESP",
+    TextColor3 = red,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local espToggle = make("TextButton", {
+    Position = UDim2.fromOffset(16, 670),
+    Size = UDim2.fromOffset(170, 32),
+    BackgroundColor3 = Color3.fromRGB(30, 14, 18),
+    Text = "ESP  [OFF]",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, espToggle)
+
+local espDistanceLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(196, 670),
+    Size = UDim2.fromOffset(170, 32),
+    Font = Enum.Font.GothamSemibold,
+    Text = "DISTANCE: ON",
+    TextColor3 = Color3.fromRGB(205, 195, 200),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local function clearEsp(target)
+    local objects = espObjects[target]
+    if not objects then return end
+    if objects.highlight then objects.highlight:Destroy() end
+    if objects.billboard then objects.billboard:Destroy() end
+    espObjects[target] = nil
+end
+
+local function addEsp(target)
+    if target == player or not espEnabled or not target.Character then return end
+    clearEsp(target)
+    local character = target.Character
+    local root = character:FindFirstChild("HumanoidRootPart")
+    local head = character:FindFirstChild("Head")
+    if not root or not head then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "AbyssPlayerESP"
+    highlight.Adornee = character
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillColor = Color3.fromRGB(229, 25, 45)
+    highlight.OutlineColor = Color3.fromRGB(255, 220, 225)
+    highlight.FillTransparency = 0.72
+    highlight.OutlineTransparency = 0.08
+    highlight.Parent = character
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "AbyssDistanceTag"
+    billboard.Adornee = head
+    billboard.Size = UDim2.fromOffset(150, 34)
+    billboard.StudsOffset = Vector3.new(0, 2.7, 0)
+    billboard.AlwaysOnTop = true
+    billboard.MaxDistance = 1500
+    billboard.Parent = playerGui
+
+    local tag = Instance.new("TextLabel")
+    tag.Name = "DistanceText"
+    tag.Size = UDim2.fromScale(1, 1)
+    tag.BackgroundColor3 = Color3.fromRGB(8, 7, 10)
+    tag.BackgroundTransparency = 0.18
+    tag.BorderSizePixel = 0
+    tag.Font = Enum.Font.GothamBold
+    tag.TextSize = 11
+    tag.TextColor3 = Color3.fromRGB(255, 235, 238)
+    tag.TextStrokeTransparency = 0.7
+    tag.Parent = billboard
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = tag
+
+    espObjects[target] = {highlight = highlight, billboard = billboard, tag = tag}
+end
+
+local function refreshEsp()
+    if not espEnabled then
+        for target in pairs(espObjects) do clearEsp(target) end
+        return
+    end
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player then
+            local objects = espObjects[target]
+            local character = target.Character
+            local head = character and character:FindFirstChild("Head")
+            if not objects or not objects.highlight.Parent or not objects.billboard.Parent
+                or objects.highlight.Adornee ~= character or objects.billboard.Adornee ~= head then
+                addEsp(target)
+            end
+        end
+    end
+    for target in pairs(espObjects) do
+        if not target.Parent or target == player then clearEsp(target) end
+    end
+end
+
+espToggle.Activated:Connect(function()
+    espEnabled = not espEnabled
+    espToggle.Text = espEnabled and "ESP  [ON]" or "ESP  [OFF]"
+    espToggle.BackgroundColor3 = espEnabled and Color3.fromRGB(110, 11, 23) or Color3.fromRGB(30, 14, 18)
+    refreshEsp()
+end)
+
+Players.PlayerAdded:Connect(function(target)
+    target.CharacterAdded:Connect(function()
+        task.wait(0.35)
+        if espEnabled then addEsp(target) end
+    end)
+end)
+Players.PlayerRemoving:Connect(clearEsp)
+for _, target in ipairs(Players:GetPlayers()) do
+    if target ~= player then
+        target.CharacterAdded:Connect(function()
+            task.wait(0.35)
+            if espEnabled then addEsp(target) end
+        end)
+    end
+end
+
+RunService.Heartbeat:Connect(function()
+    if not espEnabled then return end
+    local localRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not localRoot then return end
+    for target, objects in pairs(espObjects) do
+        local targetRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+        if targetRoot and objects.tag and objects.tag.Parent then
+            local distance = (localRoot.Position - targetRoot.Position).Magnitude
+            objects.tag.Text = string.format("%s  •  %d studs", target.DisplayName, math.floor(distance + 0.5))
+        end
+    end
+end)
+
 -- SCROLLABLE CONTENT // mouse wheel, touch drag, and scrollbar.
 -- Keep the title bar fixed while the controls below it scroll.
 local scrollBody = make("ScrollingFrame", {
@@ -899,7 +1048,7 @@ local scrollBody = make("ScrollingFrame", {
     BorderSizePixel = 0,
     ScrollBarThickness = 7,
     ScrollBarImageColor3 = red,
-    CanvasSize = UDim2.fromOffset(1100, 760),
+    CanvasSize = UDim2.fromOffset(1100, 850),
     AutomaticCanvasSize = Enum.AutomaticSize.None,
     ScrollingDirection = Enum.ScrollingDirection.XY,
     Active = true,
