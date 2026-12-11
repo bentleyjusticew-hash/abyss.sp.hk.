@@ -560,57 +560,88 @@ local function makeSonicBoom()
     if now - lastBoomTime < 0.7 then return end
     lastBoomTime = now
 
-    -- Layered white shockwave visuals only.
+    -- Layered local-only shockwave: pressure shell, expanding rings, radial streaks and a brief light pulse.
     local TweenService = game:GetService("TweenService")
     local Debris = game:GetService("Debris")
     local origin = flyRoot.Position
-    local travel = flyCurrentVelocity.Magnitude > 1 and flyCurrentVelocity.Unit
-        or flyRoot.CFrame.LookVector
-    local shockCFrame = CFrame.lookAt(origin, origin + travel) * CFrame.Angles(0, math.rad(90), 0)
-    for index = 1, 3 do
-        local wave = Instance.new("Part")
-        wave.Name = "AbyssSonicWave"
-        wave.Shape = Enum.PartType.Cylinder
-        wave.Material = Enum.Material.Neon
-        wave.Color = Color3.fromRGB(245, 250, 255)
-        wave.Transparency = 0.12 + (index * 0.1)
-        wave.Anchored = true
-        wave.CanCollide = false
-        wave.CanTouch = false
-        wave.CanQuery = false
-        wave.CastShadow = false
-        wave.Size = Vector3.new(0.16, 2.5, 2.5)
-        wave.CFrame = shockCFrame
-        wave.Parent = workspace
-        TweenService:Create(wave,
-            TweenInfo.new(0.34 + index * 0.045, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-            {Size = Vector3.new(0.12, 18 + index * 8, 18 + index * 8), Transparency = 1}
-        ):Play()
-        Debris:AddItem(wave, 0.52)
-    end
+    local travel = flyCurrentVelocity.Magnitude > 1 and flyCurrentVelocity.Unit or flyRoot.CFrame.LookVector
+    local forward = CFrame.lookAt(origin, origin + travel)
+    local ringFrame = forward * CFrame.Angles(0, math.rad(90), 0)
 
     local flash = Instance.new("Part")
     flash.Name = "AbyssSonicFlash"
     flash.Shape = Enum.PartType.Ball
     flash.Material = Enum.Material.Neon
-    flash.Color = Color3.fromRGB(248, 252, 255)
-    flash.Transparency = 0.35
+    flash.Color = Color3.fromRGB(235, 246, 255)
+    flash.Transparency = 0.22
     flash.Anchored = true
     flash.CanCollide = false
     flash.CanTouch = false
     flash.CanQuery = false
     flash.CastShadow = false
-    flash.Size = Vector3.new(2, 2, 2)
+    flash.Size = Vector3.new(2.5, 2.5, 2.5)
     flash.CFrame = CFrame.new(origin)
     flash.Parent = workspace
     local light = Instance.new("PointLight")
-    light.Color = Color3.fromRGB(235, 245, 255)
-    light.Brightness = 5
-    light.Range = 18
+    light.Color = Color3.fromRGB(190, 225, 255)
+    light.Brightness = 8
+    light.Range = 26
     light.Parent = flash
-    TweenService:Create(flash, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        {Size = Vector3.new(13, 13, 13), Transparency = 1}):Play()
-    Debris:AddItem(flash, 0.25)
+    TweenService:Create(flash, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Size = Vector3.new(17, 17, 17), Transparency = 1
+    }):Play()
+    TweenService:Create(light, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Brightness = 0, Range = 0
+    }):Play()
+    Debris:AddItem(flash, 0.3)
+
+    for index = 1, 4 do
+        local diameter = 3 + index * 1.1
+        local ring = Instance.new("Part")
+        ring.Name = "AbyssSonicRing"
+        ring.Shape = Enum.PartType.Cylinder
+        ring.Material = Enum.Material.Neon
+        ring.Color = index % 2 == 0 and Color3.fromRGB(160, 215, 255) or Color3.fromRGB(248, 252, 255)
+        ring.Transparency = 0.08 + index * 0.07
+        ring.Anchored = true
+        ring.CanCollide = false
+        ring.CanTouch = false
+        ring.CanQuery = false
+        ring.CastShadow = false
+        ring.Size = Vector3.new(0.18, diameter, diameter)
+        ring.CFrame = ringFrame
+        ring.Parent = workspace
+        TweenService:Create(ring, TweenInfo.new(0.42 + index * 0.035, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = Vector3.new(0.08, 25 + index * 8, 25 + index * 8),
+            Transparency = 1
+        }):Play()
+        Debris:AddItem(ring, 0.58)
+    end
+
+    -- Eight short radial energy streaks give the burst a sharper silhouette.
+    for index = 1, 8 do
+        local angle = (math.pi * 2 / 8) * index
+        local direction = forward.RightVector * math.cos(angle) + forward.UpVector * math.sin(angle)
+        local streak = Instance.new("Part")
+        streak.Name = "AbyssSonicStreak"
+        streak.Material = Enum.Material.Neon
+        streak.Color = Color3.fromRGB(220, 240, 255)
+        streak.Transparency = 0.12
+        streak.Anchored = true
+        streak.CanCollide = false
+        streak.CanTouch = false
+        streak.CanQuery = false
+        streak.CastShadow = false
+        streak.Size = Vector3.new(0.1, 0.1, 2.8)
+        streak.CFrame = CFrame.lookAt(origin + direction * 1.5, origin + direction * 4.3)
+        streak.Parent = workspace
+        TweenService:Create(streak, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Size = Vector3.new(0.025, 0.025, 8),
+            Transparency = 1,
+            CFrame = CFrame.lookAt(origin + direction * 5, origin + direction * 13)
+        }):Play()
+        Debris:AddItem(streak, 0.32)
+    end
 end
 
 local function setFlyTrail(enabled)
@@ -1634,9 +1665,8 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- PROCEDURAL RUN / JUMP ANIMATIONS // local presentation only.
--- Animator evaluates before PreSimulation; these additive transforms are applied once per frame,
--- avoiding the old RenderStep transform accumulation.
+-- PROCEDURAL LOCOMOTION // polished local walk, sprint, jump and landing presentation.
+-- Motor6D transforms are layered after the Animator each simulation frame; no uploaded assets required.
 local gaitMotors = {}
 local gaitCharacter
 local gaitClock = 0
@@ -1645,19 +1675,15 @@ local jumpBlend = 0
 local landingPulse = 0
 local previousHumanoidState = Enum.HumanoidStateType.Running
 local cameraSway = 0
+local cameraBob = 0
 
 local function refreshGaitMotors(character)
     gaitCharacter = character
     table.clear(gaitMotors)
     for _, obj in ipairs(character:GetDescendants()) do
-        if obj:IsA("Motor6D") then
-            gaitMotors[obj.Name] = obj
-        end
+        if obj:IsA("Motor6D") then gaitMotors[obj.Name] = obj end
     end
-    gaitClock = 0
-    gaitBlend = 0
-    jumpBlend = 0
-    landingPulse = 0
+    gaitClock, gaitBlend, jumpBlend, landingPulse = 0, 0, 0, 0
     local humanoid = character:FindFirstChildOfClass("Humanoid")
     previousHumanoidState = humanoid and humanoid:GetState() or Enum.HumanoidStateType.Running
 end
@@ -1666,9 +1692,9 @@ local function getGaitMotor(r6Name, r15Name)
     return gaitMotors[r6Name] or gaitMotors[r15Name]
 end
 
-local function addJointPose(motor, pose, weight)
-    if motor and motor.Parent and weight > 0 then
-        motor.Transform = motor.Transform:Lerp(motor.Transform * pose, math.clamp(weight, 0, 1))
+local function layerPose(motor, pose)
+    if motor and motor.Parent then
+        motor.Transform = motor.Transform * pose
     end
 end
 
@@ -1685,7 +1711,9 @@ RunService.PreSimulation:Connect(function(dt)
     local root = character and character:FindFirstChild("HumanoidRootPart")
     if not humanoid or not root or gaitCharacter ~= character then return end
 
-    local moving = humanoid.MoveDirection.Magnitude > 0.08
+    local move = humanoid.MoveDirection
+    local moveAmount = math.clamp(move.Magnitude, 0, 1)
+    local moving = moveAmount > 0.08
     local wantsSprint = enhancements.sprint and (shiftHeld or UserInputService.TouchEnabled)
     local sprinting = wantsSprint and moving and humanoid.Health > 0 and not flying
     local baseSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
@@ -1701,67 +1729,85 @@ RunService.PreSimulation:Connect(function(dt)
         enhancements.sprint = false
         setEnhancementButton("sprint", "SPRINT  [SHIFT]", false)
     end
-
     staminaFill.Size = UDim2.new(enhancements.stamina / 100, 0, 1, 0)
     staminaLabel.Text = "STAMINA  " .. tostring(math.floor(enhancements.stamina + 0.5)) .. "%"
 
     local state = humanoid:GetState()
-    if previousHumanoidState ~= Enum.HumanoidStateType.Landed
-        and state == Enum.HumanoidStateType.Landed then
+    if previousHumanoidState ~= Enum.HumanoidStateType.Landed and state == Enum.HumanoidStateType.Landed then
         landingPulse = 1
     end
     previousHumanoidState = state
-
-    local airborne = state == Enum.HumanoidStateType.Jumping
-        or state == Enum.HumanoidStateType.Freefall
+    local airborne = state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
         or state == Enum.HumanoidStateType.FallingDown
-    local activeGait = enhancements.limbMotion and moving and not airborne and not flying
-    local targetGait = activeGait and 1 or 0
-    gaitBlend += (targetGait - gaitBlend) * math.min(dt * 11, 1)
-    local targetJump = airborne and not flying and 1 or 0
-    jumpBlend += (targetJump - jumpBlend) * math.min(dt * 9, 1)
-    landingPulse = math.max(0, landingPulse - dt * 3.8)
+    local gaitEnabled = enhancements.limbMotion and moving and not airborne and not flying
+    gaitBlend += ((gaitEnabled and 1 or 0) - gaitBlend) * math.min(dt * 10, 1)
+    jumpBlend += ((airborne and not flying and 1 or 0) - jumpBlend) * math.min(dt * 8, 1)
+    landingPulse = math.max(0, landingPulse - dt * 3.2)
 
-    local speedFactor = sprinting and 1.35 or 1
-    gaitClock += dt * (sprinting and 14.5 or 9.5) * math.clamp(humanoid.MoveDirection.Magnitude, 0, 1)
-    local stride = math.sin(gaitClock)
-    local opposite = math.sin(gaitClock + math.pi)
-    local runAmount = math.rad(sprinting and 39 or 29)
-    local armSwing = stride * runAmount * gaitBlend
-    local oppositeArm = opposite * runAmount * gaitBlend
-    local legSwing = opposite * runAmount * gaitBlend
-    local oppositeLeg = stride * runAmount * gaitBlend
+    local horizontalVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
+    local speedRatio = math.clamp(horizontalVelocity.Magnitude / math.max(baseSpeed, 1), 0, 1.8)
+    local sprintRatio = sprinting and 1 or 0
+    local cycleRate = (sprinting and 13.8 or 8.8) * math.clamp(speedRatio, 0.45, 1.55)
+    gaitClock += dt * cycleRate
+    local phase = gaitClock
+    local stride = math.sin(phase)
+    local opposite = math.sin(phase + math.pi)
+    local lift = math.max(0, math.cos(phase * 2))
+    local walkSwing = math.rad(25 + sprintRatio * 13)
+    local armR = stride * walkSwing * gaitBlend
+    local armL = opposite * walkSwing * gaitBlend
+    local legR = opposite * walkSwing * gaitBlend
+    local legL = stride * walkSwing * gaitBlend
 
-    -- Jump: arms lift and open slightly, legs tuck; landing adds a quick soft compression.
-    local jumpArm = math.rad(-48) * jumpBlend
-    local jumpLeg = math.rad(34) * jumpBlend
-    local landing = landingPulse * math.rad(9)
+    -- Lean subtly into lateral movement and forward acceleration.
+    local localMove = root.CFrame:VectorToObjectSpace(move)
+    local sideLean = math.clamp(localMove.X, -1, 1) * math.rad(7) * gaitBlend
+    local forwardLean = -math.clamp(localMove.Z, -1, 1) * math.rad(sprinting and 9 or 4) * gaitBlend
+    local bobScale = (sprinting and 0.12 or 0.065) * moveAmount * gaitBlend
+    local bobWave = math.abs(math.sin(phase * 2)) * bobScale
+
     local shoulderR = getGaitMotor("Right Shoulder", "RightShoulder")
     local shoulderL = getGaitMotor("Left Shoulder", "LeftShoulder")
     local hipR = getGaitMotor("Right Hip", "RightHip")
     local hipL = getGaitMotor("Left Hip", "LeftHip")
+    local kneeR = gaitMotors.RightKnee
+    local kneeL = gaitMotors.LeftKnee
+    local ankleR = gaitMotors.RightAnkle
+    local ankleL = gaitMotors.LeftAnkle
     local elbowR = gaitMotors.RightElbow
     local elbowL = gaitMotors.LeftElbow
+    local waist = getGaitMotor("RootJoint", "Waist")
+    local neck = gaitMotors.Neck
 
     if not flying then
-        addJointPose(shoulderR, CFrame.Angles(armSwing + jumpArm, 0, math.rad(5) * jumpBlend), 1)
-        addJointPose(shoulderL, CFrame.Angles(oppositeArm + jumpArm, 0, math.rad(-5) * jumpBlend), 1)
-        addJointPose(hipR, CFrame.Angles(legSwing - jumpLeg + landing, 0, 0), 1)
-        addJointPose(hipL, CFrame.Angles(oppositeLeg - jumpLeg + landing, 0, 0), 1)
-        addJointPose(elbowR, CFrame.Angles(-math.abs(armSwing) * 0.2 - math.rad(16) * jumpBlend, 0, 0), 1)
-        addJointPose(elbowL, CFrame.Angles(-math.abs(oppositeArm) * 0.2 - math.rad(16) * jumpBlend, 0, 0), 1)
+        -- Natural counter-swing, slightly bent elbows, knee lift and ankle follow-through.
+        layerPose(shoulderR, CFrame.Angles(armR - math.rad(8) * jumpBlend, 0, sideLean * 0.35))
+        layerPose(shoulderL, CFrame.Angles(armL - math.rad(8) * jumpBlend, 0, sideLean * 0.35))
+        layerPose(elbowR, CFrame.Angles(-math.rad(12) - math.abs(armR) * 0.18, 0, 0))
+        layerPose(elbowL, CFrame.Angles(-math.rad(12) - math.abs(armL) * 0.18, 0, 0))
+        layerPose(hipR, CFrame.Angles(legR - math.rad(25) * jumpBlend + landingPulse * math.rad(8), 0, 0))
+        layerPose(hipL, CFrame.Angles(legL - math.rad(25) * jumpBlend + landingPulse * math.rad(8), 0, 0))
+        layerPose(kneeR, CFrame.Angles(math.rad(28) * lift * gaitBlend + math.rad(38) * jumpBlend, 0, 0))
+        layerPose(kneeL, CFrame.Angles(math.rad(28) * math.max(0, math.cos(phase * 2 + math.pi)) * gaitBlend + math.rad(38) * jumpBlend, 0, 0))
+        layerPose(ankleR, CFrame.Angles(-math.rad(10) * lift * gaitBlend, 0, 0))
+        layerPose(ankleL, CFrame.Angles(-math.rad(10) * math.max(0, math.cos(phase * 2 + math.pi)) * gaitBlend, 0, 0))
+        layerPose(waist, CFrame.Angles(forwardLean - math.rad(3) * jumpBlend + landingPulse * math.rad(3), 0, sideLean))
+        layerPose(neck, CFrame.Angles(-forwardLean * 0.35, 0, -sideLean * 0.25))
     end
 
     local camera = workspace.CurrentCamera
     if camera then
         if enhancements.cameraEffects and not flying then
-            local horizontalSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
-            local speedRatio = math.clamp(horizontalSpeed / 28, 0, 1)
-            local targetSway = moving and math.sin(os.clock() * (sprinting and 12 or 8)) * 0.55 * speedRatio or 0
-            cameraSway += (targetSway - cameraSway) * math.min(dt * 7, 1)
-            camera.FieldOfView = enhancements.fov + (sprinting and 5 or 0) + (airborne and 2 or 0)
+            local targetBob = math.sin(phase * 2) * bobScale * 0.65
+            cameraBob += (targetBob - cameraBob) * math.min(dt * 10, 1)
+            local targetSway = math.sin(phase) * math.rad(0.45) * moveAmount
+            cameraSway += (targetSway - cameraSway) * math.min(dt * 8, 1)
+            humanoid.CameraOffset = Vector3.new(sideLean * 0.035, cameraBob, 0)
+            camera.FieldOfView = enhancements.fov + (sprinting and 4 or 0) + (airborne and 2 or 0)
         else
+            cameraBob += (0 - cameraBob) * math.min(dt * 10, 1)
             cameraSway += (0 - cameraSway) * math.min(dt * 8, 1)
+            humanoid.CameraOffset = Vector3.zero
             camera.FieldOfView = enhancements.fov
         end
     end
