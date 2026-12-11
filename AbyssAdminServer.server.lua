@@ -29,48 +29,6 @@ remote = Instance.new("RemoteFunction")
 remote.Name = "AbyssAdminRequest"
 remote.Parent = ReplicatedStorage
 
--- Server-authoritative flight shockwave knockback.
--- Only the experience creator / configured admins can trigger it.
-local knockbackRemote = ReplicatedStorage:FindFirstChild("AbyssFlightKnockback")
-if knockbackRemote then knockbackRemote:Destroy() end
-knockbackRemote = Instance.new("RemoteEvent")
-knockbackRemote.Name = "AbyssFlightKnockback"
-knockbackRemote.Parent = ReplicatedStorage
-
-local lastKnockbackAt = {}
-local KNOCKBACK_RADIUS = 18
-local KNOCKBACK_POWER = 58
-local KNOCKBACK_UPWARD = 16
-local KNOCKBACK_COOLDOWN = 0.8
-
-knockbackRemote.OnServerEvent:Connect(function(admin)
-    if not isAdmin(admin) then return end
-    local now = os.clock()
-    if lastKnockbackAt[admin] and now - lastKnockbackAt[admin] < KNOCKBACK_COOLDOWN then
-        return
-    end
-    lastKnockbackAt[admin] = now
-
-    local _, adminHumanoid, adminRoot = getCharacterParts(admin)
-    if not adminRoot or not adminHumanoid then return end
-
-    for _, target in ipairs(Players:GetPlayers()) do
-        if target ~= admin then
-            local _, targetHumanoid, targetRoot = getCharacterParts(target)
-            if targetRoot and targetHumanoid then
-                local offset = targetRoot.Position - adminRoot.Position
-                local distance = offset.Magnitude
-                if distance > 0.1 and distance <= KNOCKBACK_RADIUS then
-                    local direction = offset.Unit
-                    local impulse = (direction * KNOCKBACK_POWER + Vector3.new(0, KNOCKBACK_UPWARD, 0))
-                        * targetRoot.AssemblyMass
-                    targetRoot:ApplyImpulse(impulse)
-                end
-            end
-        end
-    end
-end)
-
 local carriedByAdmin = {}
 local carryWelds = {}
 
@@ -155,7 +113,6 @@ remote.OnServerInvoke = function(admin, action, target, value)
 end
 
 Players.PlayerRemoving:Connect(function(leaving)
-    lastKnockbackAt[leaving] = nil
     releaseTarget(leaving)
     for admin, target in pairs(carriedByAdmin) do
         if target == leaving then releaseTarget(admin) end
