@@ -2049,11 +2049,6 @@ for _, ui in ipairs(gui:GetDescendants()) do
     end
 end
 
-musicSound.Ended:Connect(function()
-    if not musicLoop then
-        musicStatus.Text = "STATUS: TRACK FINISHED"
-    end
-end)
 
 -- Keep the added workspace section reachable in the scroll canvas.
-scrollBody.CanvasSize = UDim2.fromOffset(1100, 1080)
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
