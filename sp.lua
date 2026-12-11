@@ -2171,12 +2171,13 @@ scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
 -- GHOST DASHBOARD LAYOUT // wide glass workspace inspired by the approved concept.
 -- This is a presentation/layout pass; existing feature callbacks and state are preserved.
 panel.Size = UDim2.fromOffset(1440, 820)
-panel.Position = UDim2.new(0.5, -720, 0.5, -410)
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
 local function refreshGhostScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.max(0.10, math.min(viewport.X / 1800, viewport.Y / 1050, 0.35))
+    panelScale.Scale = math.max(0.28, math.min(viewport.X / 1440, viewport.Y / 820, 0.45))
 end
 updatePanelScale = refreshGhostScale
 refreshGhostScale()
