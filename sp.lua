@@ -50,8 +50,8 @@ end
 local red = Color3.fromRGB(216, 224, 232) -- Ghost theme silver accent
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(1120, 660),
-    Position = UDim2.new(0.5, -560, 0.5, -330),
+    Size = UDim2.fromOffset(1120, 700),
+    Position = UDim2.new(0.5, -560, 0.5, -350),
     BackgroundColor3 = Color3.fromRGB(5, 5, 7),
     BorderSizePixel = 0,
     Visible = false,
@@ -63,7 +63,7 @@ local function updatePanelScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.clamp(math.min(viewport.X / 1160, viewport.Y / 700), 0.34, 1)
+    panelScale.Scale = math.clamp(math.min(viewport.X / 1160, viewport.Y / 740), 0.32, 1)
 end
 local viewportConnection
 local function bindViewportCamera(camera)
@@ -79,10 +79,7 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindViewportCamera)
 bindViewportCamera(workspace.CurrentCamera)
 make("UIGradient", {
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 12, 16)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 11))
-    }),
+    Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(76, 81, 88)),ColorSequenceKeypoint.new(0.18, Color3.fromRGB(34, 38, 44)),ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 20, 25))}),
     Rotation = 90
 }, panel)
 make("Frame", {
@@ -94,15 +91,16 @@ make("Frame", {
 }, panel)
 
 local top = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 48),
-    BackgroundColor3 = Color3.fromRGB(13, 12, 16),
+    Size = UDim2.new(1, 0, 0, 58),
+    BackgroundColor3 = Color3.fromRGB(66, 71, 78),
     BorderSizePixel = 0,
 }, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, top)
 make("UIGradient", {
     Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 12, 19)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 12))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(128, 133, 140)),
+        ColorSequenceKeypoint.new(0.16, Color3.fromRGB(70, 75, 82)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(43, 47, 54))
     }),
     Rotation = 0
 }, top)
@@ -1116,8 +1114,8 @@ end)
 -- Keep the title bar fixed while the controls below it scroll.
 local scrollBody = make("ScrollingFrame", {
     Name = "ControlsScroll",
-    Position = UDim2.fromOffset(178, 55),
-    Size = UDim2.new(1, -188, 1, -63),
+    Position = UDim2.fromOffset(112, 66),
+    Size = UDim2.new(1, -122, 1, -74),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 7,
@@ -1376,8 +1374,8 @@ refreshPlayerBrowser()
 -- ABYSS LAUNCHER-STYLE SIDEBAR // fixed navigation for the main workspace.
 local sidebar = make("Frame", {
     Name = "AbyssSidebar",
-    Position = UDim2.fromOffset(8, 55),
-    Size = UDim2.new(0, 158, 1, -63),
+    Position = UDim2.fromOffset(8, 66),
+    Size = UDim2.new(0, 92, 1, -74),
     BackgroundColor3 = Color3.fromRGB(9, 8, 12),
     BorderSizePixel = 0,
 }, panel)
@@ -1385,11 +1383,11 @@ make("UICorner", {CornerRadius = UDim.new(0, 12)}, sidebar)
 make("UIStroke", {Color = Color3.fromRGB(42, 18, 25), Thickness = 1, Transparency = 0.08}, sidebar)
 
 local logoMark = make("TextLabel", {
-    Position = UDim2.fromOffset(13, 14),
+    Position = UDim2.fromOffset(27, 14),
     Size = UDim2.fromOffset(38, 38),
     BackgroundColor3 = Color3.fromRGB(31, 8, 15),
-    Text = "A",
-    TextColor3 = Color3.fromRGB(255, 59, 78),
+    Text = "◈",
+    TextColor3 = Color3.fromRGB(230, 236, 243),
     Font = Enum.Font.GothamBlack,
     TextSize = 25,
     BorderSizePixel = 0,
@@ -1399,21 +1397,21 @@ make("UIStroke", {Color = Color3.fromRGB(229, 25, 45), Thickness = 1, Transparen
 
 make("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(59, 14),
-    Size = UDim2.fromOffset(88, 20),
+    Position = UDim2.fromOffset(0, 14),
+    Size = UDim2.new(1, 0, 0, 20),
     Font = Enum.Font.GothamBlack,
-    Text = "ABYSS",
-    TextColor3 = Color3.fromRGB(245, 242, 243),
+    Text = "GHOST",
+    TextColor3 = Color3.fromRGB(245, 248, 252),
     TextSize = 16,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, sidebar)
 make("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(59, 34),
-    Size = UDim2.fromOffset(90, 16),
+    Position = UDim2.fromOffset(0, 34),
+    Size = UDim2.new(1, 0, 0, 16),
     Font = Enum.Font.Gotham,
-    Text = "PERSONAL CLIENT",
-    TextColor3 = Color3.fromRGB(145, 132, 138),
+    Text = "INTERFACE",
+    TextColor3 = Color3.fromRGB(185, 193, 202),
     TextSize = 8,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, sidebar)
@@ -1430,7 +1428,7 @@ make("TextLabel", {
     Position = UDim2.fromOffset(14, 79),
     Size = UDim2.new(1, -28, 0, 18),
     Font = Enum.Font.GothamBold,
-    Text = "WORKSPACE",
+    Text = "MENU",
     TextColor3 = Color3.fromRGB(128, 112, 119),
     TextSize = 9,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1459,20 +1457,20 @@ local function addNavButton(label, sublabel, y, canvasX, canvasY)
     }, button)
     make("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(13, 7),
-        Size = UDim2.new(1, -20, 0, 18),
-        Font = Enum.Font.GothamBold,
-        Text = label,
-        TextColor3 = Color3.fromRGB(226, 220, 223),
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Left,
+        Position = UDim2.fromOffset(0, 5),
+        Size = UDim2.new(1, 0, 0, 36),
+        Font = Enum.Font.GothamMedium,
+        Text = ({MOVEMENT="⚙", FLIGHT="✧", VISUALS="◉", PLAYERS="♙", MUSIC="♫"})[label] or "•",
+        TextColor3 = Color3.fromRGB(225, 232, 240),
+        TextSize = 23,
+        TextXAlignment = Enum.TextXAlignment.Center,
     }, button)
     make("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(13, 25),
-        Size = UDim2.new(1, -20, 0, 14),
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 1),
         Font = Enum.Font.Gotham,
-        Text = sublabel,
+        Text = "",
         TextColor3 = Color3.fromRGB(125, 115, 120),
         TextSize = 8,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -2036,90 +2034,81 @@ musicSound.Ended:Connect(function()
     end
 end)
 
--- GHOST THEME // matching Abyss Launcher's monochrome silver / charcoal preset.
--- Keep the layout and controls intact while recolouring the complete interface.
+-- GHOST DASHBOARD // sculpted silver glass, graphite cards and soft bevels.
 local ghost = {
-    background = Color3.fromRGB(7, 9, 12),
-    panel = Color3.fromRGB(17, 21, 26),
-    panelAlt = Color3.fromRGB(23, 29, 36),
-    edge = Color3.fromRGB(52, 59, 69),
-    accent = Color3.fromRGB(216, 224, 232),
-    accentSoft = Color3.fromRGB(157, 171, 187),
-    text = Color3.fromRGB(240, 244, 248),
-    muted = Color3.fromRGB(151, 163, 177),
-    button = Color3.fromRGB(27, 34, 43),
+    background = Color3.fromRGB(25, 28, 33),
+    edge = Color3.fromRGB(112, 119, 128),
+    edgeSoft = Color3.fromRGB(77, 84, 94),
+    silver = Color3.fromRGB(220, 227, 235),
+    text = Color3.fromRGB(239, 243, 248),
+    muted = Color3.fromRGB(166, 175, 186),
+    button = Color3.fromRGB(65, 71, 80),
 }
-
--- Main shell: near-black glass with a cool graphite gradient.
+local TweenService = game:GetService("TweenService")
 panel.BackgroundColor3 = ghost.background
 for _, item in ipairs(panel:GetChildren()) do
-    if item:IsA("UIGradient") then
-        item.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 28, 36)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 9, 12)),
-        })
-        item.Rotation = 90
-    elseif item:IsA("UIStroke") then
-        item.Color = ghost.edge
-        item.Transparency = 0.12
-        item.Thickness = 1.35
+    if item:IsA("UIStroke") then item.Color = ghost.edge; item.Thickness = 2; item.Transparency = 0.08 end
+    if item:IsA("UIGradient") then item.Color = ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(80,85,92)),ColorSequenceKeypoint.new(0.12,Color3.fromRGB(48,52,59)),ColorSequenceKeypoint.new(1,Color3.fromRGB(25,28,33))}) end
+end
+top.BackgroundColor3 = Color3.fromRGB(93, 98, 106)
+for _, item in ipairs(top:GetChildren()) do
+    if item:IsA("UIGradient") then item.Color = ColorSequence.new(Color3.fromRGB(129,135,143),Color3.fromRGB(55,60,68)) end
+end
+for _, item in ipairs(top:GetDescendants()) do
+    if item:IsA("TextLabel") then item.TextColor3 = ghost.text
+    elseif item:IsA("TextButton") then item.BackgroundColor3 = ghost.button; item.TextColor3 = ghost.text end
+end
+sidebar.BackgroundColor3 = Color3.fromRGB(73, 78, 86)
+for _, item in ipairs(sidebar:GetChildren()) do
+    if item:IsA("UIStroke") then item.Color = Color3.fromRGB(153,160,169); item.Transparency = 0.28
+    elseif item:IsA("Frame") then item.BackgroundColor3 = Color3.fromRGB(150,158,168)
+    elseif item:IsA("TextLabel") then item.TextColor3 = ghost.text end
+end
+logoMark.BackgroundColor3 = Color3.fromRGB(91,97,106)
+logoMark.TextColor3 = ghost.text
+for _, item in ipairs(logoMark:GetChildren()) do if item:IsA("UIStroke") then item.Color = ghost.silver end end
+
+for _, entry in ipairs(navButtons) do
+    local b = entry.button
+    b.BackgroundColor3 = Color3.fromRGB(88,94,103)
+    for _, child in ipairs(b:GetChildren()) do
+        if child:IsA("TextLabel") then child.TextColor3 = ghost.silver; if child.Text == "" then child.Visible = false end
+        elseif child:IsA("Frame") then child.BackgroundColor3 = ghost.silver end
     end
+    entry.marker.BackgroundColor3 = ghost.silver
+    b.MouseEnter:Connect(function()
+        if activeNav ~= entry then TweenService:Create(b,TweenInfo.new(0.14),{BackgroundTransparency=0.48}):Play() end
+    end)
+    b.MouseLeave:Connect(function()
+        if activeNav ~= entry then TweenService:Create(b,TweenInfo.new(0.16),{BackgroundTransparency=1}):Play() end
+    end)
 end
 
 for _, ui in ipairs(gui:GetDescendants()) do
     if ui:IsA("UIStroke") then
-        ui.Color = ghost.edge
-        ui.Transparency = math.min(ui.Transparency, 0.24)
-    elseif ui:IsA("UIGradient") then
-        if ui.Parent and ui.Parent:IsA("TextButton") then
-            ui.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(226, 233, 240)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(145, 158, 174)),
-            })
-        else
-            ui.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 32, 41)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 14, 19)),
-            })
-        end
+        ui.Color = ghost.edgeSoft; ui.Transparency = math.min(ui.Transparency,0.38)
     elseif ui:IsA("TextButton") then
-        ui.BackgroundColor3 = ghost.button
-        ui.BackgroundTransparency = 0.12
-        ui.TextColor3 = ghost.text
-        ui.BorderSizePixel = 0
+        ui.BackgroundColor3 = ghost.button; ui.BackgroundTransparency = math.min(ui.BackgroundTransparency,0.18); ui.TextColor3 = ghost.text
     elseif ui:IsA("TextBox") then
-        ui.BackgroundColor3 = Color3.fromRGB(13, 17, 22)
-        ui.BackgroundTransparency = 0.08
-        ui.TextColor3 = ghost.text
-        ui.PlaceholderColor3 = ghost.muted
-        ui.BorderSizePixel = 0
+        ui.BackgroundColor3 = Color3.fromRGB(35,39,46); ui.BackgroundTransparency = 0.08; ui.TextColor3 = ghost.text; ui.PlaceholderColor3 = ghost.muted
     elseif ui:IsA("TextLabel") then
-        -- Convert existing red accent labels to the Ghost silver accent.
-        local c = ui.TextColor3
-        if c.R > c.G * 1.35 and c.R > c.B * 1.25 then
-            ui.TextColor3 = ghost.accent
-        end
+        local c=ui.TextColor3
+        if c.R>c.G*1.25 and c.R>c.B*1.2 then ui.TextColor3=ghost.silver end
     elseif ui:IsA("Frame") or ui:IsA("ScrollingFrame") then
-        if ui.Name == "MusicPlayer" then
-            ui.BackgroundColor3 = ghost.panel
-            ui.BackgroundTransparency = 0.12
-        elseif ui.Name == "Main" then
-            ui.BackgroundColor3 = ghost.background
-        end
+        if ui.BackgroundTransparency<1 then ui.BackgroundColor3=Color3.fromRGB(43,48,56); ui.BackgroundTransparency=math.min(ui.BackgroundTransparency+0.06,0.22) end
     end
 end
-
--- Music player receives the same graphite/silver finish as the rest of the UI.
-musicPanel.BackgroundColor3 = ghost.panel
-musicIdBox.BackgroundColor3 = Color3.fromRGB(13, 17, 22)
-musicPlay.BackgroundColor3 = Color3.fromRGB(190, 202, 216)
-musicPlay.TextColor3 = Color3.fromRGB(10, 13, 17)
-musicStop.BackgroundColor3 = ghost.button
-musicLoopButton.BackgroundColor3 = ghost.button
-musicStatus.TextColor3 = ghost.muted
-musicLoopButton.Activated:Connect(function()
-    musicLoopButton.BackgroundColor3 = musicLoop and Color3.fromRGB(74, 91, 110) or ghost.button
-end)
+for _, card in ipairs({playerTools,clientEnhancements,musicPanel}) do
+    card.BackgroundColor3=Color3.fromRGB(47,52,60); card.BackgroundTransparency=0.08
+    for _, child in ipairs(card:GetChildren()) do
+        if child:IsA("UIStroke") then child.Color=Color3.fromRGB(126,134,145); child.Transparency=0.24; child.Thickness=1.35 end
+    end
+end
+musicIdBox.BackgroundColor3=Color3.fromRGB(33,38,45)
+musicPlay.BackgroundColor3=ghost.silver; musicPlay.TextColor3=Color3.fromRGB(30,34,40)
+musicStop.BackgroundColor3=ghost.button; musicLoopButton.BackgroundColor3=ghost.button
+musicStatus.TextColor3=ghost.muted
+musicLoopButton.Activated:Connect(function() musicLoopButton.BackgroundColor3=musicLoop and Color3.fromRGB(112,124,138) or ghost.button end)
 
 -- Keep the added workspace section reachable in the scroll canvas.
 scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
