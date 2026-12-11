@@ -1504,17 +1504,6 @@ local function addNavButton(label, sublabel, y, canvasX, canvasY)
     }, button)
     local entry = {button = button, marker = marker, label = label}
     navButtons[#navButtons + 1] = entry
-    button.Activated:Connect(function()
-        if activeNav then
-            activeNav.button.BackgroundTransparency = 1
-            activeNav.marker.BackgroundTransparency = 1
-        end
-        activeNav = entry
-        button.BackgroundColor3 = Color3.fromRGB(132, 142, 154)
-        button.BackgroundTransparency = 0.22
-        marker.BackgroundTransparency = 0
-        scrollBody.CanvasPosition = Vector2.new(canvasX, canvasY)
-    end)
     return button
 end
 
@@ -2244,21 +2233,6 @@ musicPanel.Size = UDim2.fromOffset(510, 224)
 clientEnhancements.Position = UDim2.fromOffset(570, 758)
 clientEnhancements.Size = UDim2.fromOffset(510, 244)
 
--- Keep navigation destinations aligned with the revised dashboard.
-for _, entry in ipairs(navButtons) do
-    if entry.label == "MOVEMENT" then
-        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 0) end)
-    elseif entry.label == "FLIGHT" then
-        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 170) end)
-    elseif entry.label == "VISUALS" then
-        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 740) end)
-    elseif entry.label == "PLAYERS" then
-        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 0) end)
-    elseif entry.label == "MUSIC" then
-        entry.button.Activated:Connect(function() scrollBody.CanvasPosition = Vector2.new(0, 520) end)
-    end
-end
-
 -- Refined glass surfaces and legibility.
 for _, card in ipairs({playerTools, musicPanel, clientEnhancements}) do
     card.BackgroundColor3 = Color3.fromRGB(34, 39, 47)
@@ -2646,37 +2620,6 @@ local themeMarker = make("Frame", {
     BackgroundTransparency = 1, BorderSizePixel = 0,
 }, themeNav)
 
-local sectionPositions = {
-    MOVEMENT=0, FLIGHT=170, VISUALS=740, PLAYERS=0, MUSIC=520,
-}
-for _, entry in ipairs(navButtons) do
-    entry.button.Activated:Connect(function()
-        systemMarker.BackgroundTransparency = 1
-        themeMarker.BackgroundTransparency = 1
-        TweenService:Create(scrollBody, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-            CanvasPosition = Vector2.new(0, sectionPositions[entry.label] or 0)
-        }):Play()
-    end)
-end
-systemNav.Activated:Connect(function()
-    themeMarker.BackgroundTransparency = 1
-    TweenService:Create(scrollBody, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        CanvasPosition = Vector2.new(0, 1010)
-    }):Play()
-end)
-themeNav.Activated:Connect(function()
-    for _, entry in ipairs(navButtons) do
-        entry.button.BackgroundTransparency = 1
-        entry.marker.BackgroundTransparency = 1
-    end
-    systemMarker.BackgroundTransparency = 1
-    themeNav.BackgroundColor3 = ghostThemes[selectedTheme].accent
-    themeNav.BackgroundTransparency = 0.2
-    themeMarker.BackgroundTransparency = 0
-    TweenService:Create(scrollBody, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        CanvasPosition = Vector2.new(0, 1240)
-    }):Play()
-end)
 themeNav.MouseEnter:Connect(function()
     TweenService:Create(themeNav, TweenInfo.new(0.14), {BackgroundTransparency=0.5}):Play()
 end)
@@ -2759,7 +2702,7 @@ local headerHint = make("TextLabel", {
 
 -- Use one navigation handler as the final authority so every tab highlights
 -- consistently and its scroll destination cannot be overwritten by old callbacks.
-local function setGhostNavigation(activeButton, activeMarker, canvasY)
+local function setGhostNavigation(activeButton, activeMarker, canvasX, canvasY)
     for _, entry in ipairs(navButtons) do
         entry.button.BackgroundTransparency = 1
         entry.marker.BackgroundTransparency = 1
@@ -2778,29 +2721,31 @@ local function setGhostNavigation(activeButton, activeMarker, canvasY)
         activeMarker.BackgroundTransparency = 0
     end
     ghostTweenService:Create(scrollBody, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        CanvasPosition = Vector2.new(0, canvasY)
+        CanvasPosition = Vector2.new(canvasX, canvasY)
     }):Play()
 end
 
+local navDestinations = {
+    MOVEMENT = {0, 0},
+    FLIGHT = {0, 170},
+    VISUALS = {0, 740},
+    PLAYERS = {560, 0},
+    MUSIC = {560, 820},
+}
 for _, entry in ipairs(navButtons) do
     entry.button.Activated:Connect(function()
         activeNav = entry
-        local destinations = {
-            MOVEMENT = 0,
-            FLIGHT = 170,
-            VISUALS = 740,
-            PLAYERS = 0,
-            MUSIC = 520,
-        }
-        setGhostNavigation(entry.button, entry.marker, destinations[entry.label] or 0)
+        local destination = navDestinations[entry.label] or {0, 0}
+        setGhostNavigation(entry.button, entry.marker, destination[1], destination[2])
     end)
 end
 systemNav.Activated:Connect(function()
-    setGhostNavigation(systemNav, systemMarker, 1010)
+    setGhostNavigation(systemNav, systemMarker, 560, 1010)
 end)
 themeNav.Activated:Connect(function()
-    setGhostNavigation(themeNav, themeMarker, 1240)
+    setGhostNavigation(themeNav, themeMarker, 560, 1240)
 end)
+
 
 -- Smooth scale-in / scale-out without changing the responsive base size.
 setOpen = function(open)
@@ -2835,4 +2780,30 @@ end
 
 -- Recompute the opening scale if the script's initial responsive setup changed it.
 ghostBaseScale = panelScale.Scale
+
+-- Final polish: premium monochrome Ghost styling with a restrained silver accent.
+panel.BackgroundColor3 = Color3.fromRGB(9, 11, 15)
+top.BackgroundColor3 = Color3.fromRGB(24, 28, 35)
+sidebar.BackgroundColor3 = Color3.fromRGB(15, 18, 23)
+for _, card in ipairs({playerTools, musicPanel, clientEnhancements, systemCard, themeCard}) do
+    card.BackgroundColor3 = Color3.fromRGB(20, 24, 31)
+    card.BackgroundTransparency = 0.03
+    local stroke = card:FindFirstChildOfClass("UIStroke")
+    if stroke then
+        stroke.Color = ghostThemes[selectedTheme].edge
+        stroke.Transparency = 0.22
+        stroke.Thickness = 1.35
+    end
+end
+for _, entry in ipairs(navButtons) do
+    entry.button.BackgroundColor3 = ghostThemes[selectedTheme].surface
+    entry.button.BackgroundTransparency = (entry == activeNav) and 0.12 or 1
+    entry.marker.BackgroundColor3 = ghostThemes[selectedTheme].accent
+    entry.marker.BackgroundTransparency = (entry == activeNav) and 0 or 1
+end
+systemNav.BackgroundColor3 = ghostThemes[selectedTheme].surface
+themeNav.BackgroundColor3 = ghostThemes[selectedTheme].surface
+close.BackgroundColor3 = Color3.fromRGB(48, 54, 64)
+close.TextColor3 = Color3.fromRGB(242, 246, 252)
+
 
