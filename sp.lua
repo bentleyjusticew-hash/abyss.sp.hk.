@@ -318,21 +318,38 @@ local function poseJoint(name, transform)
 end
 
 local function applyThraggPose()
-    local sway = math.sin(os.clock() * 7) * math.rad(2)
+    -- Calm "aura farmer" flight pose: arms held behind the torso,
+    -- elbows slightly bent, chest upright, and a subtle idle sway.
+    local sway = math.sin(os.clock() * 2.5) * math.rad(1.5)
+
     if flyRig == "R6" then
-        poseJoint("Right Shoulder", CFrame.Angles(math.rad(-105) + sway, 0, math.rad(12)))
-        poseJoint("Left Shoulder", CFrame.Angles(math.rad(-105) - sway, 0, math.rad(-12)))
-        poseJoint("Right Hip", CFrame.Angles(math.rad(18), 0, math.rad(4)))
-        poseJoint("Left Hip", CFrame.Angles(math.rad(18), 0, math.rad(-4)))
-        poseJoint("Neck", CFrame.Angles(math.rad(-12), 0, 0))
+        poseJoint(
+            "Right Shoulder",
+            CFrame.Angles(math.rad(55) + sway, 0, math.rad(9))
+        )
+        poseJoint(
+            "Left Shoulder",
+            CFrame.Angles(math.rad(55) - sway, 0, math.rad(-9))
+        )
+        poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
+        poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
+        poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
-        poseJoint("RightShoulder", CFrame.Angles(math.rad(-100) + sway, 0, math.rad(10)))
-        poseJoint("LeftShoulder", CFrame.Angles(math.rad(-100) - sway, 0, math.rad(-10)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-18), 0, 0))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-18), 0, 0))
-        poseJoint("RightHip", CFrame.Angles(math.rad(15), 0, math.rad(3)))
-        poseJoint("LeftHip", CFrame.Angles(math.rad(15), 0, math.rad(-3)))
-        poseJoint("Neck", CFrame.Angles(math.rad(-10), 0, 0))
+        poseJoint(
+            "RightShoulder",
+            CFrame.Angles(math.rad(50) + sway, 0, math.rad(8))
+        )
+        poseJoint(
+            "LeftShoulder",
+            CFrame.Angles(math.rad(50) - sway, 0, math.rad(-8))
+        )
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-32), 0, 0))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-32), 0, 0))
+        poseJoint("RightWrist", CFrame.Angles(math.rad(8), 0, 0))
+        poseJoint("LeftWrist", CFrame.Angles(math.rad(8), 0, 0))
+        poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
+        poseJoint("LeftHip", CFrame.Angles(math.rad(-3), 0, math.rad(-2)))
+        poseJoint("Neck", CFrame.Angles(math.rad(-7), 0, 0))
     end
 end
 
