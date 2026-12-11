@@ -2176,7 +2176,7 @@ local function refreshGhostScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.clamp(math.min(viewport.X / 1480, viewport.Y / 860, 0.65), 0.30, 0.65)
+    panelScale.Scale = math.max(0.12, math.min(viewport.X / 1600, viewport.Y / 940, 0.50))
 end
 updatePanelScale = refreshGhostScale
 refreshGhostScale()
