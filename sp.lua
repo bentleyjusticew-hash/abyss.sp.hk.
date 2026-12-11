@@ -707,6 +707,10 @@ local function stopThraggFly()
     flying = false
     flyBoosting = false
     flyCurrentVelocity = Vector3.zero
+    for key in pairs(flyHeld) do
+        flyHeld[key] = false
+    end
+    flyTouchUp, flyTouchDown, flyTouchBoost = false, false, false
     setFlyTrail(false)
     if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = normalFov end
     flyToggle.Text = "ENABLE THRAGG FLY  [F]"
@@ -1679,6 +1683,10 @@ end)
 local rightShiftHeld = false
 local function clearSprintInput()
     rightShiftHeld = false
+    for key in pairs(flyHeld) do
+        flyHeld[key] = false
+    end
+    flyTouchUp, flyTouchDown, flyTouchBoost = false, false, false
 end
 UserInputService.InputBegan:Connect(function(input)
     -- Right Shift is also used by Roblox's default shift-lock controls.
