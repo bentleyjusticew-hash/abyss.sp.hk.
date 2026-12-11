@@ -988,3 +988,152 @@ if UserInputService.TouchEnabled then
     touchButton("DOWN", 70, 108, 62, function() flyTouchDown = true end, function() flyTouchDown = false end)
     touchButton("BOOST", 134, 108, 62, function() flyTouchBoost = true end, function() flyTouchBoost = false end, true)
 end
+
+
+-- PLAYER BROWSER // spectate and basic live status for players in YOUR experience.
+local playerTools = make("Frame", {
+    Name = "PlayerBrowser",
+    Position = UDim2.fromOffset(390, 8),
+    Size = UDim2.fromOffset(510, 520),
+    BackgroundColor3 = Color3.fromRGB(18, 19, 23),
+    BackgroundTransparency = 0.08,
+    BorderSizePixel = 0,
+}, scrollBody)
+make("UICorner", {CornerRadius = UDim.new(0, 9)}, playerTools)
+make("UIStroke", {Color = Color3.fromRGB(84, 57, 39), Transparency = 0.25, Thickness = 1}, playerTools)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 10),
+    Size = UDim2.new(1, -32, 0, 24),
+    Font = Enum.Font.GothamBlack,
+    Text = "PLAYER BROWSER",
+    TextColor3 = red,
+    TextSize = 15,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, playerTools)
+
+local playerCountLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 38),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.Gotham,
+    Text = "LOADING PLAYERS...",
+    TextColor3 = Color3.fromRGB(180, 185, 195),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, playerTools)
+
+local stopSpectateButton = make("TextButton", {
+    Position = UDim2.fromOffset(16, 64),
+    Size = UDim2.fromOffset(478, 32),
+    BackgroundColor3 = Color3.fromRGB(116, 61, 28),
+    Text = "STOP SPECTATING",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BorderSizePixel = 0,
+}, playerTools)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, stopSpectateButton)
+
+local playerList = make("ScrollingFrame", {
+    Name = "PlayerList",
+    Position = UDim2.fromOffset(16, 108),
+    Size = UDim2.fromOffset(478, 390),
+    BackgroundColor3 = Color3.fromRGB(11, 12, 15),
+    BackgroundTransparency = 0.15,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 5,
+    ScrollBarImageColor3 = red,
+    CanvasSize = UDim2.fromOffset(0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+}, playerTools)
+make("UICorner", {CornerRadius = UDim.new(0, 7)}, playerList)
+local playerListLayout = make("UIListLayout", {
+    Padding = UDim.new(0, 6),
+    SortOrder = Enum.SortOrder.Name,
+}, playerList)
+make("UIPadding", {
+    PaddingTop = UDim.new(0, 7),
+    PaddingBottom = UDim.new(0, 7),
+    PaddingLeft = UDim.new(0, 7),
+    PaddingRight = UDim.new(0, 7),
+}, playerList)
+
+local spectateTarget = nil
+local function restoreLocalCamera()
+    spectateTarget = nil
+    local camera = workspace.CurrentCamera
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if camera and humanoid then camera.CameraSubject = humanoid end
+end
+
+local function spectatePlayer(target)
+    if not target or target == player then return end
+    local character = target.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    spectateTarget = target
+    local camera = workspace.CurrentCamera
+    if camera then camera.CameraSubject = humanoid end
+end
+
+stopSpectateButton.Activated:Connect(restoreLocalCamera)
+
+local function refreshPlayerBrowser()
+    for _, child in ipairs(playerList:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+
+    local count = 0
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= player then
+            count += 1
+            local character = target.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local healthText = humanoid and string.format("%d HP", math.floor(humanoid.Health + 0.5)) or "RESPAWNING"
+            local row = make("TextButton", {
+                Name = target.Name,
+                Size = UDim2.new(1, -4, 0, 42),
+                BackgroundColor3 = Color3.fromRGB(31, 32, 38),
+                Text = string.format("  %s  @%s     |     %s     |     SPECTATE", target.DisplayName, target.Name, healthText),
+                TextColor3 = Color3.fromRGB(240, 240, 245),
+                TextSize = 10,
+                Font = Enum.Font.GothamSemibold,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                BorderSizePixel = 0,
+                AutoButtonColor = false,
+            }, playerList)
+            make("UICorner", {CornerRadius = UDim.new(0, 6)}, row)
+            row.Activated:Connect(function() spectatePlayer(target) end)
+
+            if humanoid then
+                humanoid.HealthChanged:Connect(function(health)
+                    if row.Parent then
+                        row.Text = string.format("  %s  @%s     |     %d HP     |     SPECTATE",
+                            target.DisplayName, target.Name, math.floor(health + 0.5))
+                    end
+                end)
+            end
+        end
+    end
+
+    playerCountLabel.Text = string.format("PLAYERS IN SERVER: %d  //  SELECT A PLAYER TO SPECTATE", count)
+    if spectateTarget and (not spectateTarget.Parent or not spectateTarget.Character
+        or not spectateTarget.Character:FindFirstChildOfClass("Humanoid")) then
+        restoreLocalCamera()
+    end
+end
+
+Players.PlayerAdded:Connect(function()
+    task.defer(refreshPlayerBrowser)
+end)
+Players.PlayerRemoving:Connect(function(target)
+    if target == spectateTarget then restoreLocalCamera() end
+    task.defer(refreshPlayerBrowser)
+end)
+player.CharacterAdded:Connect(function()
+    if not spectateTarget then task.defer(restoreLocalCamera) end
+end)
+refreshPlayerBrowser()
