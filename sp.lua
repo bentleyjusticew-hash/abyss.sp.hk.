@@ -520,31 +520,58 @@ end
 local function makeSonicBoom()
     if not flyRoot or not flyRoot.Parent then return end
     local now = os.clock()
-    if now - lastBoomTime < 0.65 then return end
+    if now - lastBoomTime < 0.7 then return end
     lastBoomTime = now
-    -- Cosmetic expanding shockwave ring; no damage or effect on other players.
-    local ring = Instance.new("Part")
-    ring.Name = "AbyssSonicBoom"
-    ring.Shape = Enum.PartType.Cylinder
-    ring.Material = Enum.Material.Neon
-    ring.Color = Color3.fromRGB(255, 177, 105)
-    ring.Transparency = 0.18
-    ring.Anchored = true
-    ring.CanCollide = false
-    ring.CanTouch = false
-    ring.CanQuery = false
-    ring.Size = Vector3.new(0.25, 2.5, 2.5)
-    ring.CFrame = CFrame.new(flyRoot.Position) * CFrame.Angles(0, 0, math.rad(90))
-    ring.Parent = workspace
+
+    -- Layered, local-only shockwave: visual effect only, no damage or hitboxes.
+    local TweenService = game:GetService("TweenService")
+    local Debris = game:GetService("Debris")
+    local origin = flyRoot.Position
+    for index = 1, 3 do
+        local wave = Instance.new("Part")
+        wave.Name = "AbyssSonicWave"
+        wave.Shape = Enum.PartType.Ball
+        wave.Material = Enum.Material.Neon
+        wave.Color = index == 1 and Color3.fromRGB(255, 244, 220)
+            or Color3.fromRGB(255, 132, 45)
+        wave.Transparency = 0.22 + (index * 0.08)
+        wave.Anchored = true
+        wave.CanCollide = false
+        wave.CanTouch = false
+        wave.CanQuery = false
+        wave.CastShadow = false
+        wave.Size = Vector3.new(1, 1, 1)
+        wave.CFrame = CFrame.new(origin)
+        wave.Parent = workspace
+        TweenService:Create(wave,
+            TweenInfo.new(0.42 + index * 0.06, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            {Size = Vector3.new(20 + index * 7, 20 + index * 7, 20 + index * 7), Transparency = 1}
+        ):Play()
+        Debris:AddItem(wave, 0.55)
+    end
+
+    local flash = Instance.new("Part")
+    flash.Name = "AbyssSonicFlash"
+    flash.Shape = Enum.PartType.Ball
+    flash.Material = Enum.Material.Neon
+    flash.Color = Color3.fromRGB(255, 224, 185)
+    flash.Transparency = 0.35
+    flash.Anchored = true
+    flash.CanCollide = false
+    flash.CanTouch = false
+    flash.CanQuery = false
+    flash.CastShadow = false
+    flash.Size = Vector3.new(2, 2, 2)
+    flash.CFrame = CFrame.new(origin)
+    flash.Parent = workspace
     local light = Instance.new("PointLight")
-    light.Color = ring.Color
-    light.Brightness = 3
-    light.Range = 12
-    light.Parent = ring
-    game:GetService("TweenService"):Create(ring,
-        TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        {Size = Vector3.new(0.12, 24, 24), Transparency = 1}):Play()
-    game:GetService("Debris"):AddItem(ring, 0.5)
+    light.Color = Color3.fromRGB(255, 153, 74)
+    light.Brightness = 5
+    light.Range = 18
+    light.Parent = flash
+    TweenService:Create(flash, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        {Size = Vector3.new(13, 13, 13), Transparency = 1}):Play()
+    Debris:AddItem(flash, 0.25)
 end
 
 local function setFlyTrail(enabled)
@@ -562,9 +589,14 @@ local function setFlyTrail(enabled)
         trail.Name = "AbyssFlightTrail"
         trail.Attachment0 = a0
         trail.Attachment1 = a1
-        trail.Lifetime = 0.22
-        trail.MinLength = 0.08
+        trail.Lifetime = 0.34
+        trail.MinLength = 0.04
         trail.LightEmission = 1
+        trail.FaceCamera = true
+        trail.WidthScale = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1.15),
+            NumberSequenceKeypoint.new(1, 0)
+        })
         trail.Color = ColorSequence.new(Color3.fromRGB(255, 190, 125), Color3.fromRGB(255, 105, 35))
         trail.Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.12),
@@ -657,12 +689,14 @@ local function startThraggFly()
         flyBoosting = boostHeld
         local maxSpeed = flySpeed * (boostHeld and 2.35 or 1)
         local desiredVelocity = direction * maxSpeed + Vector3.new(0, vertical * maxSpeed, 0)
-        local acceleration = boostHeld and 5.5 or 3.5
+        -- Stronger acceleration/deceleration gives flight a heavier, more controlled feel.
+        local acceleration = boostHeld and 8.5 or 4.2
         flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity,
             math.clamp(deltaTime * acceleration, 0, 1))
         flyVelocity.VectorVelocity = flyCurrentVelocity
-        local targetFov = normalFov + (boostHeld and 18 or 0)
-        camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(deltaTime * 5, 0, 1)
+        local speedRatio = math.clamp(flyCurrentVelocity.Magnitude / math.max(flySpeed, 1), 0, 2.35)
+        local targetFov = normalFov + (boostHeld and 22 or 0) + math.max(0, speedRatio - 1) * 5
+        camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(deltaTime * 6, 0, 1)
 
         local look = camera.CFrame.LookVector
         local flatLook = Vector3.new(look.X, math.max(-0.25, look.Y), look.Z)
