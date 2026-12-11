@@ -2953,36 +2953,44 @@ close.TextColor3 = Color3.fromRGB(242, 246, 252)
 
 task.spawn(function()
 -- THRAGG FORM: local-only cosmetic overlay (not replicated to other clients).
+-- Kept in its own scope so it does not consume the main script's Luau local slots.
 local thraggEnabled = false
 local thraggParts = {}
 local thraggOriginalColors
 local thraggHiddenHandles = {}
 
-local function thraggPart(host, label, size, offset, color, material)
-    if not host then return end
-    local p = Instance.new("Part")
+local function thraggPart(host, label, className, size, offset, color, material, shape)
+    if not host or not host.Parent then return nil end
+    local p = Instance.new(className or "Part")
     p.Name = "GhostThragg_" .. label
     p.Size = size
     p.CFrame = host.CFrame * offset
     p.Color = color
     p.Material = material or Enum.Material.SmoothPlastic
     p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, true
+    p.CastShadow = true
+    if shape and p:IsA("Part") then p.Shape = shape end
     p.Parent = player.Character
     local w = Instance.new("WeldConstraint")
     w.Part0, w.Part1, w.Parent = host, p, p
     table.insert(thraggParts, p)
+    return p
 end
 
 local function clearThragg()
-    for _, p in ipairs(thraggParts) do if p.Parent then p:Destroy() end end
+    for _, p in ipairs(thraggParts) do
+        if p and p.Parent then p:Destroy() end
+    end
     table.clear(thraggParts)
     local char = player.Character
     local bc = char and char:FindFirstChildOfClass("BodyColors")
     if bc and thraggOriginalColors then
-        for key, value in pairs(thraggOriginalColors) do bc[key] = value end
+        for key, value in pairs(thraggOriginalColors) do
+            pcall(function() bc[key] = value end)
+        end
     end
     for handle, value in pairs(thraggHiddenHandles) do
-        if handle.Parent then handle.LocalTransparencyModifier = value end
+        if handle and handle.Parent then handle.LocalTransparencyModifier = value end
     end
     table.clear(thraggHiddenHandles)
     thraggOriginalColors = nil
@@ -2992,64 +3000,132 @@ local function applyThragg()
     local char = player.Character
     if not char then return end
     clearThragg()
+
+    local function find(names)
+        for _, name in ipairs(names) do
+            local obj = char:FindFirstChild(name)
+            if obj and obj:IsA("BasePart") then return obj end
+        end
+    end
+
     local bc = char:FindFirstChildOfClass("BodyColors")
     if bc then
         thraggOriginalColors = {}
         for _, key in ipairs({"HeadColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3","TorsoColor3"}) do
             thraggOriginalColors[key] = bc[key]
         end
-        local skin = Color3.fromRGB(221, 176, 145)
+        local skin = Color3.fromRGB(224, 184, 158)
         bc.HeadColor3, bc.LeftArmColor3, bc.RightArmColor3 = skin, skin, skin
-        bc.LeftLegColor3, bc.RightLegColor3, bc.TorsoColor3 = Color3.fromRGB(65,25,31), Color3.fromRGB(65,25,31), Color3.fromRGB(65,25,31)
+        bc.LeftLegColor3, bc.RightLegColor3, bc.TorsoColor3 = Color3.fromRGB(42, 25, 31), Color3.fromRGB(42, 25, 31), Color3.fromRGB(48, 15, 25)
     end
+
+    -- Hide only hair/hat accessories so the white hair and beard silhouette reads clearly.
     for _, accessory in ipairs(char:GetChildren()) do
-        if accessory:IsA("Accessory") and (accessory.Name:lower():find("hair") or accessory.Name:lower():find("hat")) then
-            local h = accessory:FindFirstChild("Handle")
-            if h and h:IsA("BasePart") then
-                thraggHiddenHandles[h] = h.LocalTransparencyModifier
-                h.LocalTransparencyModifier = 1
+        if accessory:IsA("Accessory") then
+            local n = accessory.Name:lower()
+            if n:find("hair") or n:find("hat") or n:find("beard") then
+                local handle = accessory:FindFirstChild("Handle")
+                if handle and handle:IsA("BasePart") then
+                    thraggHiddenHandles[handle] = handle.LocalTransparencyModifier
+                    handle.LocalTransparencyModifier = 1
+                end
             end
         end
     end
-    local function find(names)
-        for _, name in ipairs(names) do
-            local p = char:FindFirstChild(name)
-            if p and p:IsA("BasePart") then return p end
-        end
-    end
+
     local torso = find({"UpperTorso","Torso"})
     local lower = find({"LowerTorso"})
     local head = find({"Head"})
-    local red = Color3.fromRGB(112,18,31)
-    local dark = Color3.fromRGB(48,12,21)
-    local silver = Color3.fromRGB(190,197,207)
+    local rightUpper = find({"RightUpperArm","Right Arm"})
+    local leftUpper = find({"LeftUpperArm","Left Arm"})
+    local rightLower = find({"RightLowerArm"})
+    local leftLower = find({"LeftLowerArm"})
+    local rightHand = find({"RightHand"})
+    local leftHand = find({"LeftHand"})
+    local rightLeg = find({"RightLowerLeg","Right Leg"})
+    local leftLeg = find({"LeftLowerLeg","Left Leg"})
+
+    local crimson = Color3.fromRGB(137, 18, 38)
+    local deepRed = Color3.fromRGB(73, 10, 24)
+    local nearBlack = Color3.fromRGB(24, 20, 27)
+    local gunmetal = Color3.fromRGB(83, 88, 99)
+    local silver = Color3.fromRGB(190, 198, 210)
+    local ivory = Color3.fromRGB(235, 231, 218)
+    local hairWhite = Color3.fromRGB(226, 225, 218)
+    local beardColor = Color3.fromRGB(220, 218, 209)
+
     if torso then
-        thraggPart(torso,"Chestplate",Vector3.new(2.05,1.15,0.2),CFrame.new(0,0,-0.12),red,Enum.Material.Metal)
-        thraggPart(torso,"ChestEmblem",Vector3.new(0.42,0.42,0.08),CFrame.new(0,0,-0.24),silver,Enum.Material.Metal)
-        thraggPart(torso,"Collar",Vector3.new(1.05,0.17,0.28),CFrame.new(0,0.55,-0.1),dark,Enum.Material.Metal)
-        thraggPart(torso,"Cape",Vector3.new(1.5,1.65,0.07),CFrame.new(0,-0.95,0.2),dark)
+        -- Sculpted chest: dark under-suit, raised red plates, and a clean center crest.
+        thraggPart(torso,"TorsoUndersuit","Part",Vector3.new(2.02,1.42,0.24),CFrame.new(0,0,-0.105),nearBlack,Enum.Material.SmoothPlastic)
+        thraggPart(torso,"ChestPlate","Part",Vector3.new(1.78,0.86,0.19),CFrame.new(0,0.20,-0.245),crimson,Enum.Material.Metal)
+        thraggPart(torso,"LeftPectoral","Part",Vector3.new(0.82,0.42,0.12),CFrame.new(-0.47,0.36,-0.32),Color3.fromRGB(157,27,46),Enum.Material.Metal)
+        thraggPart(torso,"RightPectoral","Part",Vector3.new(0.82,0.42,0.12),CFrame.new(0.47,0.36,-0.32),Color3.fromRGB(157,27,46),Enum.Material.Metal)
+        thraggPart(torso,"ChestCrest","Part",Vector3.new(0.28,0.50,0.09),CFrame.new(0,0.19,-0.405),silver,Enum.Material.Metal)
+        thraggPart(torso,"ChestCrestTip","Part",Vector3.new(0.48,0.12,0.09),CFrame.new(0,0.00,-0.405),silver,Enum.Material.Metal)
+        thraggPart(torso,"HighCollar","Part",Vector3.new(1.05,0.22,0.29),CFrame.new(0,0.66,-0.04),nearBlack,Enum.Material.Metal)
+        thraggPart(torso,"LeftCollarTrim","Part",Vector3.new(0.12,0.30,0.12),CFrame.new(-0.48,0.55,-0.20),silver,Enum.Material.Metal)
+        thraggPart(torso,"RightCollarTrim","Part",Vector3.new(0.12,0.30,0.12),CFrame.new(0.48,0.55,-0.20),silver,Enum.Material.Metal)
+        -- Cape is split into broad overlapping panels to give it a proper silhouette.
+        thraggPart(torso,"CapeMain","WedgePart",Vector3.new(1.65,1.85,0.12),CFrame.new(0,-0.92,0.24)*CFrame.Angles(math.pi,0,0),deepRed,Enum.Material.SmoothPlastic)
+        thraggPart(torso,"CapeLeftFold","Part",Vector3.new(0.58,1.72,0.10),CFrame.new(-0.55,-0.93,0.31)*CFrame.Angles(0,0,-0.10),crimson,Enum.Material.SmoothPlastic)
+        thraggPart(torso,"CapeRightFold","Part",Vector3.new(0.58,1.72,0.10),CFrame.new(0.55,-0.93,0.31)*CFrame.Angles(0,0,0.10),crimson,Enum.Material.SmoothPlastic)
     end
+
     if lower then
-        thraggPart(lower,"WaistArmor",Vector3.new(1.55,0.38,0.85),CFrame.new(0,0,0),dark,Enum.Material.Metal)
-        thraggPart(lower,"Belt",Vector3.new(1.6,0.12,0.9),CFrame.new(0,0.22,0),silver,Enum.Material.Metal)
+        thraggPart(lower,"AbdomenCore","Part",Vector3.new(1.48,0.72,0.18),CFrame.new(0,0,-0.11),nearBlack,Enum.Material.SmoothPlastic)
+        thraggPart(lower,"AbdomenPlate","Part",Vector3.new(1.28,0.55,0.13),CFrame.new(0,0.02,-0.22),deepRed,Enum.Material.Metal)
+        for row = 1, 2 do
+            thraggPart(lower,"AbLine"..row,"Part",Vector3.new(1.08,0.035,0.035),CFrame.new(0,0.16-(row*0.19),-0.30),gunmetal,Enum.Material.Metal)
+        end
+        thraggPart(lower,"WaistBelt","Part",Vector3.new(1.62,0.18,0.82),CFrame.new(0,-0.37,0),nearBlack,Enum.Material.Metal)
+        thraggPart(lower,"BeltBuckle","Part",Vector3.new(0.30,0.23,0.08),CFrame.new(0,-0.37,-0.43),silver,Enum.Material.Metal)
+        thraggPart(lower,"HipGuard","Part",Vector3.new(1.72,0.34,0.78),CFrame.new(0,-0.62,0),crimson,Enum.Material.Metal)
     end
-    for _, names in ipairs({{"RightUpperArm","Right Arm"},{"LeftUpperArm","Left Arm"}}) do
-        local arm = find(names)
+
+    for _, entry in ipairs({{rightUpper,"R"},{leftUpper,"L"}}) do
+        local arm, side = entry[1], entry[2]
         if arm then
-            thraggPart(arm,"ShoulderGuard",Vector3.new(0.72,0.34,0.72),CFrame.new(0,0.32,0),silver,Enum.Material.Metal)
-            thraggPart(arm,"Bracer",Vector3.new(0.4,0.62,0.44),CFrame.new(0,-0.34,0),red,Enum.Material.Metal)
+            thraggPart(arm,side.."ShoulderShell","Part",Vector3.new(0.86,0.48,0.82),CFrame.new(0,0.32,0),gunmetal,Enum.Material.Metal,Enum.PartType.Ball)
+            thraggPart(arm,side.."ShoulderInset","Part",Vector3.new(0.62,0.28,0.64),CFrame.new(0,0.34,-0.035),crimson,Enum.Material.Metal,Enum.PartType.Ball)
+            thraggPart(arm,side.."UpperArmStripe","Part",Vector3.new(0.18,0.66,0.10),CFrame.new(0,0,-0.28),silver,Enum.Material.Metal)
         end
     end
-    for _, names in ipairs({{"RightLowerLeg","Right Leg"},{"LeftLowerLeg","Left Leg"}}) do
-        local leg = find(names)
-        if leg then thraggPart(leg,"Boot",Vector3.new(0.55,0.65,0.58),CFrame.new(0,-0.22,0),dark,Enum.Material.Metal) end
+
+    for _, entry in ipairs({{rightLower,"R"},{leftLower,"L"}}) do
+        local arm, side = entry[1], entry[2]
+        if arm then
+            thraggPart(arm,side.."ForearmGuard","Part",Vector3.new(0.48,0.60,0.48),CFrame.new(0,-0.02,0),deepRed,Enum.Material.Metal)
+            thraggPart(arm,side.."ForearmRidge","Part",Vector3.new(0.14,0.48,0.08),CFrame.new(0,0,-0.255),silver,Enum.Material.Metal)
+        end
     end
+    for _, entry in ipairs({{rightHand,"R"},{leftHand,"L"}}) do
+        if entry[1] then
+            thraggPart(entry[1],entry[2].."Glove","Part",Vector3.new(0.42,0.20,0.42),CFrame.new(0,0,0),nearBlack,Enum.Material.Metal)
+        end
+    end
+
+    for _, entry in ipairs({{rightLeg,"R"},{leftLeg,"L"}}) do
+        local leg, side = entry[1], entry[2]
+        if leg then
+            thraggPart(leg,side.."Boot","Part",Vector3.new(0.58,0.68,0.60),CFrame.new(0,-0.20,0),nearBlack,Enum.Material.Metal)
+            thraggPart(leg,side.."BootFront","Part",Vector3.new(0.42,0.44,0.10),CFrame.new(0,-0.22,-0.31),crimson,Enum.Material.Metal)
+            thraggPart(leg,side.."KneeCap","Part",Vector3.new(0.52,0.30,0.48),CFrame.new(0,0.30,-0.04),gunmetal,Enum.Material.Metal,Enum.PartType.Ball)
+        end
+    end
+
     if head then
-        local beard = Color3.fromRGB(70,43,34)
-        thraggPart(head,"BeardChin",Vector3.new(0.46,0.25,0.3),CFrame.new(0,-0.39,-0.08),beard)
-        thraggPart(head,"BeardLeft",Vector3.new(0.15,0.28,0.22),CFrame.new(-0.19,-0.26,-0.08),beard)
-        thraggPart(head,"BeardRight",Vector3.new(0.15,0.28,0.22),CFrame.new(0.19,-0.26,-0.08),beard)
-        thraggPart(head,"Mustache",Vector3.new(0.38,0.08,0.1),CFrame.new(0,-0.12,-0.29),beard)
+        -- Distinct white swept-back hair and a full, layered white beard.
+        thraggPart(head,"HairCap","Part",Vector3.new(1.02,0.36,0.94),CFrame.new(0,0.43,0.02),hairWhite,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+        thraggPart(head,"HairSweep","WedgePart",Vector3.new(0.82,0.30,0.88),CFrame.new(0,0.53,0.24)*CFrame.Angles(math.rad(12),0,0),ivory,Enum.Material.SmoothPlastic)
+        thraggPart(head,"HairLockLeft","WedgePart",Vector3.new(0.28,0.48,0.38),CFrame.new(-0.37,0.28,0.14)*CFrame.Angles(0,0,math.rad(-18)),hairWhite,Enum.Material.SmoothPlastic)
+        thraggPart(head,"HairLockRight","WedgePart",Vector3.new(0.28,0.48,0.38),CFrame.new(0.37,0.28,0.14)*CFrame.Angles(0,0,math.rad(18)),hairWhite,Enum.Material.SmoothPlastic)
+        thraggPart(head,"BeardChin","Part",Vector3.new(0.58,0.34,0.38),CFrame.new(0,-0.42,-0.07),beardColor,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+        thraggPart(head,"BeardFront","WedgePart",Vector3.new(0.48,0.40,0.30),CFrame.new(0,-0.53,-0.19)*CFrame.Angles(math.rad(180),0,0),ivory,Enum.Material.SmoothPlastic)
+        thraggPart(head,"BeardLeft","Part",Vector3.new(0.20,0.38,0.27),CFrame.new(-0.23,-0.27,-0.05),beardColor,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+        thraggPart(head,"BeardRight","Part",Vector3.new(0.20,0.38,0.27),CFrame.new(0.23,-0.27,-0.05),beardColor,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+        thraggPart(head,"Mustache","Part",Vector3.new(0.48,0.12,0.16),CFrame.new(0,-0.13,-0.31),ivory,Enum.Material.SmoothPlastic,Enum.PartType.Ball)
+        thraggPart(head,"BrowLeft","Part",Vector3.new(0.34,0.08,0.08),CFrame.new(-0.19,0.12,-0.34),nearBlack,Enum.Material.SmoothPlastic)
+        thraggPart(head,"BrowRight","Part",Vector3.new(0.34,0.08,0.08),CFrame.new(0.19,0.12,-0.34),nearBlack,Enum.Material.SmoothPlastic)
     end
 end
 
@@ -3060,7 +3136,7 @@ local thraggButton = make("TextButton", {
     BorderSizePixel=0, AutoButtonColor=false,
 }, panel)
 make("UICorner",{CornerRadius=UDim.new(0,7)},thraggButton)
-make("UIStroke",{Color=Color3.fromRGB(190,197,207),Transparency=0.35,Thickness=1},thraggButton)
+make("UIStroke",{Color=Color3.fromRGB(190,197,207),Transparency=0.25,Thickness=1},thraggButton)
 thraggButton.Activated:Connect(function()
     thraggEnabled = not thraggEnabled
     if thraggEnabled then
