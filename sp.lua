@@ -2173,11 +2173,22 @@ scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
 panel.Size = UDim2.fromOffset(1440, 820)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
+local ghostReferenceViewport
+local ghostReferenceScale
 local function refreshGhostScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.max(0.42, math.min(viewport.X / 1440, viewport.Y / 820, 0.68))
+    if not ghostReferenceViewport then
+        ghostReferenceViewport = viewport
+        ghostReferenceScale = math.max(0.42, math.min(viewport.X / 1440, viewport.Y / 820, 0.68))
+    end
+    -- Never enlarge the menu just because F11 increases the viewport.
+    -- Only scale down if the available viewport becomes smaller.
+    local widthRatio = viewport.X / math.max(ghostReferenceViewport.X, 1)
+    local heightRatio = viewport.Y / math.max(ghostReferenceViewport.Y, 1)
+    local shrinkRatio = math.min(1, widthRatio, heightRatio)
+    panelScale.Scale = math.max(0.32, ghostReferenceScale * shrinkRatio)
 end
 updatePanelScale = refreshGhostScale
 refreshGhostScale()
