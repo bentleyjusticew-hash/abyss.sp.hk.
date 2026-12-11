@@ -1463,3 +1463,268 @@ navButtons[1].button.BackgroundColor3 = Color3.fromRGB(43, 10, 18)
 navButtons[1].button.BackgroundTransparency = 0
 navButtons[1].marker.BackgroundTransparency = 0
 activeNav = navButtons[1]
+
+
+-- ABYSS CLIENT EXPANSION // local-only quality-of-life and character presentation.
+-- This remains a single LocalScript. Server-authoritative gameplay is intentionally untouched.
+local clientEnhancements = make("Frame", {
+    Name = "ClientEnhancements",
+    Position = UDim2.fromOffset(570, 540),
+    Size = UDim2.fromOffset(510, 244),
+    BackgroundColor3 = Color3.fromRGB(15, 13, 18),
+    BorderSizePixel = 0,
+}, scrollBody)
+make("UICorner", {CornerRadius = UDim.new(0, 9)}, clientEnhancements)
+make("UIStroke", {Color = Color3.fromRGB(74, 25, 35), Transparency = 0.2, Thickness = 1}, clientEnhancements)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 10),
+    Size = UDim2.new(1, -32, 0, 22),
+    Font = Enum.Font.GothamBlack,
+    Text = "CLIENT ENHANCEMENTS",
+    TextColor3 = red,
+    TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, clientEnhancements)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 34),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.Gotham,
+    Text = "LOCAL MOVEMENT / CAMERA / CHARACTER PRESENTATION",
+    TextColor3 = Color3.fromRGB(155, 145, 151),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, clientEnhancements)
+
+local enhancements = {
+    sprint = false,
+    limbMotion = true,
+    cameraEffects = true,
+    stamina = 100,
+    fov = 70,
+}
+local enhancementButtons = {}
+
+local function enhancementButton(key, label, x, y, width, callback)
+    local b = make("TextButton", {
+        Name = "Enhance_" .. key,
+        Position = UDim2.fromOffset(x, y),
+        Size = UDim2.fromOffset(width, 34),
+        BackgroundColor3 = Color3.fromRGB(31, 14, 20),
+        Text = label .. "  [OFF]",
+        TextColor3 = Color3.fromRGB(245, 240, 242),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+    }, clientEnhancements)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+    make("UIStroke", {Color = Color3.fromRGB(92, 27, 40), Transparency = 0.35, Thickness = 1}, b)
+    enhancementButtons[key] = b
+    b.Activated:Connect(callback)
+    return b
+end
+
+local function setEnhancementButton(key, label, enabled)
+    local b = enhancementButtons[key]
+    if not b then return end
+    b.Text = label .. (enabled and "  [ON]" or "  [OFF]")
+    b.BackgroundColor3 = enabled and Color3.fromRGB(105, 13, 29) or Color3.fromRGB(31, 14, 20)
+end
+
+local staminaBack = make("Frame", {
+    Position = UDim2.fromOffset(16, 128),
+    Size = UDim2.fromOffset(478, 10),
+    BackgroundColor3 = Color3.fromRGB(40, 35, 40),
+    BorderSizePixel = 0,
+}, clientEnhancements)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, staminaBack)
+local staminaFill = make("Frame", {
+    Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = Color3.fromRGB(229, 25, 45),
+    BorderSizePixel = 0,
+}, staminaBack)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, staminaFill)
+local staminaLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 141),
+    Size = UDim2.fromOffset(478, 16),
+    Font = Enum.Font.Gotham,
+    Text = "STAMINA  100%",
+    TextColor3 = Color3.fromRGB(185, 175, 181),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, clientEnhancements)
+
+enhancementButton("sprint", "SPRINT  [SHIFT]", 16, 64, 230, function()
+    enhancements.sprint = not enhancements.sprint
+    setEnhancementButton("sprint", "SPRINT  [SHIFT]", enhancements.sprint)
+end)
+enhancementButton("limbs", "PROCEDURAL LIMB MOTION", 264, 64, 230, function()
+    enhancements.limbMotion = not enhancements.limbMotion
+    setEnhancementButton("limbs", "PROCEDURAL LIMB MOTION", enhancements.limbMotion)
+end)
+enhancementButton("camera", "CAMERA MOTION", 16, 101, 230, function()
+    enhancements.cameraEffects = not enhancements.cameraEffects
+    setEnhancementButton("camera", "CAMERA MOTION", enhancements.cameraEffects)
+end)
+
+local fovReadout = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(264, 103),
+    Size = UDim2.fromOffset(230, 22),
+    Font = Enum.Font.GothamBold,
+    Text = "FIELD OF VIEW  70°",
+    TextColor3 = Color3.fromRGB(225, 215, 220),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Center,
+}, clientEnhancements)
+
+local fovDown = make("TextButton", {
+    Position = UDim2.fromOffset(264, 151),
+    Size = UDim2.fromOffset(108, 30),
+    BackgroundColor3 = Color3.fromRGB(31, 14, 20),
+    Text = "-  FOV",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, clientEnhancements)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, fovDown)
+local fovUp = make("TextButton", {
+    Position = UDim2.fromOffset(386, 151),
+    Size = UDim2.fromOffset(108, 30),
+    BackgroundColor3 = Color3.fromRGB(31, 14, 20),
+    Text = "+  FOV",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, clientEnhancements)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, fovUp)
+
+local function applyFov()
+    local camera = workspace.CurrentCamera
+    if camera then
+        camera.FieldOfView = enhancements.fov
+        fovReadout.Text = "FIELD OF VIEW  " .. tostring(enhancements.fov) .. "°"
+    end
+end
+fovDown.Activated:Connect(function()
+    enhancements.fov = math.clamp(enhancements.fov - 5, 50, 100)
+    applyFov()
+end)
+fovUp.Activated:Connect(function()
+    enhancements.fov = math.clamp(enhancements.fov + 5, 50, 100)
+    applyFov()
+end)
+
+local shiftHeld = false
+UserInputService.InputBegan:Connect(function(input, processed)
+    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+        shiftHeld = true
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+        shiftHeld = false
+    end
+end)
+
+local gaitMotors = {}
+local gaitCharacter
+local gaitClock = 0
+local cameraBaseFov = 70
+local cameraSway = 0
+
+local function refreshGaitMotors(character)
+    gaitCharacter = character
+    table.clear(gaitMotors)
+    for _, obj in ipairs(character:GetDescendants()) do
+        if obj:IsA("Motor6D") then
+            gaitMotors[obj.Name] = obj
+        end
+    end
+end
+
+local function setGaitTransform(motorName, transform)
+    local motor = gaitMotors[motorName]
+    if motor and motor.Parent then
+        motor.Transform = motor.Transform * transform
+    end
+end
+
+if player.Character then refreshGaitMotors(player.Character) end
+player.CharacterAdded:Connect(function(character)
+    refreshGaitMotors(character)
+    enhancements.stamina = 100
+end)
+
+RunService:BindToRenderStep("AbyssClientPresentation", Enum.RenderPriority.Character.Value + 1, function(dt)
+    dt = math.min(dt, 1/20)
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local isMoving = humanoid and humanoid.MoveDirection.Magnitude > 0.08
+    local wantsSprint = enhancements.sprint and (shiftHeld or UserInputService.TouchEnabled)
+    local sprinting = wantsSprint and isMoving and humanoid and humanoid.Health > 0 and not flying
+
+    if humanoid then
+        local baseSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
+        if sprinting and enhancements.stamina > 0 then
+            enhancements.stamina = math.max(0, enhancements.stamina - 24 * dt)
+            humanoid.WalkSpeed = math.min(baseSpeed * 1.65, 60)
+        else
+            enhancements.stamina = math.min(100, enhancements.stamina + 16 * dt)
+            humanoid.WalkSpeed = baseSpeed
+        end
+        if enhancements.stamina <= 0 then
+            enhancements.sprint = false
+            setEnhancementButton("sprint", "SPRINT  [SHIFT]", false)
+        end
+    end
+
+    staminaFill.Size = UDim2.new(enhancements.stamina / 100, 0, 1, 0)
+    staminaLabel.Text = "STAMINA  " .. tostring(math.floor(enhancements.stamina + 0.5)) .. "%"
+    
+    if enhancements.limbMotion and humanoid and root and gaitCharacter == character and not flying then
+        local moveAmount = humanoid.MoveDirection.Magnitude
+        gaitClock += dt * (sprinting and 13 or 8) * math.clamp(moveAmount, 0, 1)
+        local swing = math.sin(gaitClock) * math.rad(sprinting and 34 or 23) * moveAmount
+        local counter = math.sin(gaitClock + math.pi) * math.rad(sprinting and 34 or 23) * moveAmount
+        local bob = math.abs(math.cos(gaitClock)) * math.rad(3) * moveAmount
+
+        if gaitMotors["Right Shoulder"] then
+            setGaitTransform("Right Shoulder", CFrame.Angles(swing, 0, 0))
+            setGaitTransform("Left Shoulder", CFrame.Angles(counter, 0, 0))
+            setGaitTransform("Right Hip", CFrame.Angles(counter, 0, 0))
+            setGaitTransform("Left Hip", CFrame.Angles(swing, 0, 0))
+        else
+            setGaitTransform("RightShoulder", CFrame.Angles(swing, 0, 0))
+            setGaitTransform("LeftShoulder", CFrame.Angles(counter, 0, 0))
+            setGaitTransform("RightHip", CFrame.Angles(counter, 0, 0))
+            setGaitTransform("LeftHip", CFrame.Angles(swing, 0, 0))
+            setGaitTransform("RightElbow", CFrame.Angles(-math.abs(swing) * 0.22, 0, 0))
+            setGaitTransform("LeftElbow", CFrame.Angles(-math.abs(counter) * 0.22, 0, 0))
+        end
+        if not isMoving then gaitClock = gaitClock * 0.92 end
+    end
+
+    local camera = workspace.CurrentCamera
+    if camera then
+        if enhancements.cameraEffects and humanoid and root and not flying then
+            local speedFactor = math.clamp(root.AssemblyLinearVelocity.Magnitude / 24, 0, 1)
+            cameraSway = cameraSway + (math.sin(os.clock() * 8) * 0.45 * speedFactor - cameraSway) * math.min(dt * 5, 1)
+            camera.FieldOfView = enhancements.fov + (sprinting and 5 or 0)
+        else
+            cameraSway = cameraSway * math.max(0, 1 - dt * 7)
+            camera.FieldOfView = enhancements.fov
+        end
+    end
+end)
+
+-- Keep the added workspace section reachable in the scroll canvas.
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 820)
