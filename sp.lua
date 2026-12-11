@@ -578,7 +578,8 @@ end
 local function makeSonicBoom()
     if not flyRoot or not flyRoot.Parent then return end
     local now = os.clock()
-    if now - lastBoomTime < 0.7 then return end
+    -- Rapid repeat cadence while supersonic; visuals remain local to this client.
+    if now - lastBoomTime < 0.18 then return end
     lastBoomTime = now
 
     -- Layered local-only shockwave: pressure shell, expanding rings, radial streaks and a brief light pulse.
@@ -809,7 +810,8 @@ local function startThraggFly()
 
         local currentSpeed = flyCurrentVelocity.Magnitude
         local nowSupersonic = currentSpeed >= flySpeed * 1.25 and boostHeld
-        if nowSupersonic and not flySupersonic then makeSonicBoom() end
+        -- Keep firing while the player sustains supersonic boost, not just on entry.
+        if nowSupersonic then makeSonicBoom() end
         flySupersonic = nowSupersonic
         local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, 2.35)
         local targetFov = normalFov + (boostHeld and 24 or 0) + math.max(0, speedRatio - 1) * 7
@@ -1495,6 +1497,7 @@ addNavButton("MOVEMENT", "Speed / jump / extras", 108, 0, 0)
 addNavButton("FLIGHT", "Thragg flight module", 160, 0, 175)
 addNavButton("VISUALS", "Camera / field of view", 212, 0, 470)
 addNavButton("PLAYERS", "Live server browser", 264, 560, 0)
+addNavButton("MUSIC", "Local audio player", 316, 560, 820)
 
 make("Frame", {
     Position = UDim2.new(0, 12, 1, -68),
@@ -1892,5 +1895,165 @@ RunService.PreSimulation:Connect(function(dt)
     end
 end)
 
+
+-- ABYSS MUSIC // local-only audio player. Use an audio asset you have permission to play.
+local musicPanel = make("Frame", {
+    Name = "MusicPlayer",
+    Position = UDim2.fromOffset(570, 820),
+    Size = UDim2.fromOffset(510, 224),
+    BackgroundColor3 = Color3.fromRGB(15, 13, 18),
+    BackgroundTransparency = 0.12,
+    BorderSizePixel = 0,
+}, scrollBody)
+make("UICorner", {CornerRadius = UDim.new(0, 9)}, musicPanel)
+make("UIStroke", {Color = Color3.fromRGB(74, 25, 35), Transparency = 0.2, Thickness = 1}, musicPanel)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 12),
+    Size = UDim2.new(1, -32, 0, 24),
+    Font = Enum.Font.GothamBlack,
+    Text = "ABYSS MUSIC PLAYER",
+    TextColor3 = red,
+    TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, musicPanel)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 39),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.Gotham,
+    Text = "PASTE A ROBLOX AUDIO ASSET ID  //  LOCAL PLAYBACK",
+    TextColor3 = Color3.fromRGB(155, 145, 151),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, musicPanel)
+
+local musicIdBox = make("TextBox", {
+    Position = UDim2.fromOffset(16, 68),
+    Size = UDim2.new(1, -32, 0, 36),
+    BackgroundColor3 = Color3.fromRGB(31, 25, 31),
+    BackgroundTransparency = 0.08,
+    Text = "",
+    PlaceholderText = "Audio asset ID (numbers only)",
+    TextColor3 = Color3.fromRGB(250, 245, 247),
+    PlaceholderColor3 = Color3.fromRGB(145, 132, 140),
+    Font = Enum.Font.Gotham,
+    TextSize = 12,
+    ClearTextOnFocus = false,
+    BorderSizePixel = 0,
+}, musicPanel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, musicIdBox)
+
+local musicPlay = make("TextButton", {
+    Position = UDim2.fromOffset(16, 116),
+    Size = UDim2.fromOffset(150, 34),
+    BackgroundColor3 = Color3.fromRGB(116, 15, 34),
+    Text = "PLAY",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BorderSizePixel = 0,
+}, musicPanel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, musicPlay)
+
+local musicStop = make("TextButton", {
+    Position = UDim2.fromOffset(176, 116),
+    Size = UDim2.fromOffset(150, 34),
+    BackgroundColor3 = Color3.fromRGB(35, 25, 31),
+    Text = "STOP",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BorderSizePixel = 0,
+}, musicPanel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, musicStop)
+
+local musicLoop = false
+local musicLoopButton = make("TextButton", {
+    Position = UDim2.fromOffset(336, 116),
+    Size = UDim2.fromOffset(158, 34),
+    BackgroundColor3 = Color3.fromRGB(35, 25, 31),
+    Text = "LOOP  [OFF]",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, musicPanel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, musicLoopButton)
+
+local musicStatus = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 160),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.GothamSemibold,
+    Text = "STATUS: READY",
+    TextColor3 = Color3.fromRGB(175, 180, 190),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, musicPanel)
+
+local musicSound = Instance.new("Sound")
+musicSound.Name = "AbyssLocalMusic"
+musicSound.Volume = 0.35
+musicSound.Looped = false
+musicSound.Parent = game:GetService("SoundService")
+
+musicPlay.Activated:Connect(function()
+    local id = musicIdBox.Text:match("%d+")
+    if not id then
+        musicStatus.Text = "STATUS: ENTER A VALID NUMERIC ASSET ID"
+        musicStatus.TextColor3 = Color3.fromRGB(255, 110, 125)
+        return
+    end
+    musicSound:Stop()
+    musicSound.SoundId = "rbxassetid://" .. id
+    musicSound.Looped = musicLoop
+    musicSound.TimePosition = 0
+    musicSound:Play()
+    musicStatus.Text = "STATUS: REQUESTED PLAYBACK  //  CHECK AUDIO PERMISSIONS"
+    musicStatus.TextColor3 = Color3.fromRGB(255, 135, 145)
+end)
+
+musicStop.Activated:Connect(function()
+    musicSound:Stop()
+    musicStatus.Text = "STATUS: STOPPED"
+    musicStatus.TextColor3 = Color3.fromRGB(175, 180, 190)
+end)
+
+musicLoopButton.Activated:Connect(function()
+    musicLoop = not musicLoop
+    musicSound.Looped = musicLoop
+    musicLoopButton.Text = musicLoop and "LOOP  [ON]" or "LOOP  [OFF]"
+    musicLoopButton.BackgroundColor3 = musicLoop and Color3.fromRGB(105, 13, 29) or Color3.fromRGB(35, 25, 31)
+end)
+
+musicSound.Ended:Connect(function()
+    if not musicLoop then
+        musicStatus.Text = "STATUS: TRACK FINISHED"
+        musicStatus.TextColor3 = Color3.fromRGB(175, 180, 190)
+    end
+end)
+
+-- Apply a consistent translucent glass finish after every panel has been created.
+for _, ui in ipairs(gui:GetDescendants()) do
+    if ui:IsA("Frame") or ui:IsA("ScrollingFrame") then
+        if ui.BackgroundTransparency < 1 then
+            ui.BackgroundTransparency = math.min(0.48, ui.BackgroundTransparency + 0.14)
+        end
+    elseif ui:IsA("TextButton") or ui:IsA("TextBox") then
+        if ui.BackgroundTransparency < 1 then
+            ui.BackgroundTransparency = math.min(0.38, ui.BackgroundTransparency + 0.10)
+        end
+    end
+end
+
+musicSound.Ended:Connect(function()
+    if not musicLoop then
+        musicStatus.Text = "STATUS: TRACK FINISHED"
+    end
+end)
+
 -- Keep the added workspace section reachable in the scroll canvas.
-scrollBody.CanvasSize = UDim2.fromOffset(1100, 820)
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 1080)
