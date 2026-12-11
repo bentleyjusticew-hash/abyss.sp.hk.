@@ -659,28 +659,43 @@ local function makeSonicBoom()
         Debris:AddItem(shell, spec.duration + 0.06)
     end
 
-    -- White shock front: a thin disc expands perpendicular to the flight path.
-    local discFrame = forward * CFrame.Angles(0, math.rad(90), 0)
-    local disc = visualPart("GhostWhiteShockFront", Enum.PartType.Cylinder,
-        Vector3.new(0.28, 5, 5), white, 0.12, discFrame)
-    TweenService:Create(disc, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Size = Vector3.new(0.08, 48, 48), Transparency = 1
-    }):Play()
-    Debris:AddItem(disc, 0.4)
-
-    -- Offset concentric rings add depth and a fast expanding edge.
-    for index = 1, 3 do
-        local diameter = 5 + index * 2
-        local ring = visualPart("GhostSonicRing", Enum.PartType.Cylinder,
-            Vector3.new(0.14, diameter, diameter),
-            index == 2 and blue or white,
-            0.12 + index * 0.08,
-            forward * CFrame.new(0, 0, -index * 0.55) * CFrame.Angles(0, math.rad(90), 0))
-        TweenService:Create(ring, TweenInfo.new(0.42 + index * 0.045, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-            Size = Vector3.new(0.045, 34 + index * 8, 34 + index * 8),
-            Transparency = 1
+    -- Volumetric shock shell: several ellipsoids expand in the flight direction,
+    -- so the pressure front reads as a 3D bubble rather than a flat plate.
+    local shellFrame = forward * CFrame.Angles(0, math.rad(90), 0)
+    local volumeSpecs = {
+        {start = Vector3.new(2.2, 5.5, 5.5), finish = Vector3.new(9, 42, 42), color = white, alpha = 0.16, time = 0.38},
+        {start = Vector3.new(1.4, 4.2, 4.2), finish = Vector3.new(6, 34, 34), color = ice, alpha = 0.28, time = 0.46},
+        {start = Vector3.new(3.2, 3.2, 3.2), finish = Vector3.new(24, 24, 24), color = blue, alpha = 0.62, time = 0.52},
+    }
+    for _, spec in ipairs(volumeSpecs) do
+        local volume = visualPart("GhostVolumetricShockwave", Enum.PartType.Ball,
+            spec.start, spec.color, spec.alpha, shellFrame)
+        TweenService:Create(volume, TweenInfo.new(spec.time, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Size = spec.finish,
+            Transparency = 1,
+            CFrame = shellFrame * CFrame.new(0, 0, -5)
         }):Play()
-        Debris:AddItem(ring, 0.58)
+        Debris:AddItem(volume, spec.time + 0.06)
+    end
+
+    -- 3D torus bands form a rounded, layered pressure edge around the bubble.
+    for index = 1, 3 do
+        local ringPart = visualPart("Ghost3DPressureBand", Enum.PartType.Ball,
+            Vector3.new(1, 1, 1), index == 2 and blue or white,
+            0.18 + index * 0.12,
+            forward * CFrame.new(0, 0, -index * 0.7))
+        local mesh = Instance.new("SpecialMesh")
+        mesh.MeshType = Enum.MeshType.Torus
+        mesh.Scale = Vector3.new(7 + index * 1.5, 7 + index * 1.5, 1.1)
+        mesh.Parent = ringPart
+        TweenService:Create(mesh, TweenInfo.new(0.42 + index * 0.045, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+            Scale = Vector3.new(21 + index * 5, 21 + index * 5, 2.4),
+        }):Play()
+        TweenService:Create(ringPart, TweenInfo.new(0.48 + index * 0.045, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            Transparency = 1,
+            CFrame = ringPart.CFrame * CFrame.new(0, 0, -3)
+        }):Play()
+        Debris:AddItem(ringPart, 0.58)
     end
 
     -- Short white pressure rays shoot outward, then dissolve cleanly.
