@@ -47,7 +47,7 @@ local function make(className, props, parent)
     return obj
 end
 
-local red = Color3.fromRGB(229, 25, 45) -- Abyss orange accent
+local red = Color3.fromRGB(216, 224, 232) -- Ghost theme silver accent
 local panel = make("Frame", {
     Name = "Main",
     Size = UDim2.fromOffset(1120, 660),
@@ -2036,19 +2036,90 @@ musicSound.Ended:Connect(function()
     end
 end)
 
--- Apply a consistent translucent glass finish after every panel has been created.
+-- GHOST THEME // matching Abyss Launcher's monochrome silver / charcoal preset.
+-- Keep the layout and controls intact while recolouring the complete interface.
+local ghost = {
+    background = Color3.fromRGB(7, 9, 12),
+    panel = Color3.fromRGB(17, 21, 26),
+    panelAlt = Color3.fromRGB(23, 29, 36),
+    edge = Color3.fromRGB(52, 59, 69),
+    accent = Color3.fromRGB(216, 224, 232),
+    accentSoft = Color3.fromRGB(157, 171, 187),
+    text = Color3.fromRGB(240, 244, 248),
+    muted = Color3.fromRGB(151, 163, 177),
+    button = Color3.fromRGB(27, 34, 43),
+}
+
+-- Main shell: near-black glass with a cool graphite gradient.
+panel.BackgroundColor3 = ghost.background
+for _, item in ipairs(panel:GetChildren()) do
+    if item:IsA("UIGradient") then
+        item.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 28, 36)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(7, 9, 12)),
+        })
+        item.Rotation = 90
+    elseif item:IsA("UIStroke") then
+        item.Color = ghost.edge
+        item.Transparency = 0.12
+        item.Thickness = 1.35
+    end
+end
+
 for _, ui in ipairs(gui:GetDescendants()) do
-    if ui:IsA("Frame") or ui:IsA("ScrollingFrame") then
-        if ui.BackgroundTransparency < 1 then
-            ui.BackgroundTransparency = math.min(0.48, ui.BackgroundTransparency + 0.14)
+    if ui:IsA("UIStroke") then
+        ui.Color = ghost.edge
+        ui.Transparency = math.min(ui.Transparency, 0.24)
+    elseif ui:IsA("UIGradient") then
+        if ui.Parent and ui.Parent:IsA("TextButton") then
+            ui.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(226, 233, 240)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(145, 158, 174)),
+            })
+        else
+            ui.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 32, 41)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 14, 19)),
+            })
         end
-    elseif ui:IsA("TextButton") or ui:IsA("TextBox") then
-        if ui.BackgroundTransparency < 1 then
-            ui.BackgroundTransparency = math.min(0.38, ui.BackgroundTransparency + 0.10)
+    elseif ui:IsA("TextButton") then
+        ui.BackgroundColor3 = ghost.button
+        ui.BackgroundTransparency = 0.12
+        ui.TextColor3 = ghost.text
+        ui.BorderSizePixel = 0
+    elseif ui:IsA("TextBox") then
+        ui.BackgroundColor3 = Color3.fromRGB(13, 17, 22)
+        ui.BackgroundTransparency = 0.08
+        ui.TextColor3 = ghost.text
+        ui.PlaceholderColor3 = ghost.muted
+        ui.BorderSizePixel = 0
+    elseif ui:IsA("TextLabel") then
+        -- Convert existing red accent labels to the Ghost silver accent.
+        local c = ui.TextColor3
+        if c.R > c.G * 1.35 and c.R > c.B * 1.25 then
+            ui.TextColor3 = ghost.accent
+        end
+    elseif ui:IsA("Frame") or ui:IsA("ScrollingFrame") then
+        if ui.Name == "MusicPlayer" then
+            ui.BackgroundColor3 = ghost.panel
+            ui.BackgroundTransparency = 0.12
+        elseif ui.Name == "Main" then
+            ui.BackgroundColor3 = ghost.background
         end
     end
 end
 
+-- Music player receives the same graphite/silver finish as the rest of the UI.
+musicPanel.BackgroundColor3 = ghost.panel
+musicIdBox.BackgroundColor3 = Color3.fromRGB(13, 17, 22)
+musicPlay.BackgroundColor3 = Color3.fromRGB(190, 202, 216)
+musicPlay.TextColor3 = Color3.fromRGB(10, 13, 17)
+musicStop.BackgroundColor3 = ghost.button
+musicLoopButton.BackgroundColor3 = ghost.button
+musicStatus.TextColor3 = ghost.muted
+musicLoopButton.Activated:Connect(function()
+    musicLoopButton.BackgroundColor3 = musicLoop and Color3.fromRGB(74, 91, 110) or ghost.button
+end)
 
 -- Keep the added workspace section reachable in the scroll canvas.
 scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
