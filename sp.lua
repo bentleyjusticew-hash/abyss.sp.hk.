@@ -38,12 +38,12 @@ local function make(className, props, parent)
     return obj
 end
 
-local red = Color3.fromRGB(255, 132, 35) -- Abyss orange accent
+local red = Color3.fromRGB(229, 25, 45) -- Abyss orange accent
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(940, 600),
-    Position = UDim2.new(0.5, -470, 0.5, -300),
-    BackgroundColor3 = Color3.fromRGB(13, 14, 17),
+    Size = UDim2.fromOffset(1120, 660),
+    Position = UDim2.new(0.5, -560, 0.5, -330),
+    BackgroundColor3 = Color3.fromRGB(5, 5, 7),
     BorderSizePixel = 0,
     Visible = false,
 }, gui)
@@ -54,7 +54,7 @@ local function updatePanelScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.clamp(math.min(viewport.X / 980, viewport.Y / 640), 0.38, 1)
+    panelScale.Scale = math.clamp(math.min(viewport.X / 1160, viewport.Y / 700), 0.34, 1)
 end
 updatePanelScale()
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(updatePanelScale)
@@ -63,8 +63,8 @@ if workspace.CurrentCamera then
 end
 make("UIGradient", {
     Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(25, 26, 30)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 11, 14))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 12, 16)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 11))
     }),
     Rotation = 90
 }, panel)
@@ -77,15 +77,15 @@ make("Frame", {
 }, panel)
 
 local top = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 42),
-    BackgroundColor3 = Color3.fromRGB(28, 25, 22),
+    Size = UDim2.new(1, 0, 0, 48),
+    BackgroundColor3 = Color3.fromRGB(13, 12, 16),
     BorderSizePixel = 0,
 }, panel)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, top)
 make("UIGradient", {
     Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 34, 25)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(23, 23, 26))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 12, 19)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 8, 12))
     }),
     Rotation = 0
 }, top)
@@ -101,16 +101,16 @@ make("TextLabel", {
     Position = UDim2.fromOffset(12, 0),
     Size = UDim2.new(1, -55, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "A B Y S S   //   PERSONAL CLIENT                                      v2.0",
+    Text = "A B Y S S     /     PERSONAL CLIENT",
     TextColor3 = Color3.fromRGB(245, 245, 245),
-    TextSize = 14,
+    TextSize = 16,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, top)
 
 local close = make("TextButton", {
-    Size = UDim2.fromOffset(30, 28),
-    Position = UDim2.new(1, -36, 0, 7),
-    BackgroundColor3 = Color3.fromRGB(75, 39, 19),
+    Size = UDim2.fromOffset(32, 30),
+    Position = UDim2.new(1, -42, 0, 9),
+    BackgroundColor3 = Color3.fromRGB(55, 12, 20),
     Text = "×",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -118,6 +118,17 @@ local close = make("TextButton", {
     BorderSizePixel = 0,
 }, top)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, close)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(1, -164, 0, 0),
+    Size = UDim2.fromOffset(112, 48),
+    Font = Enum.Font.GothamBold,
+    Text = "●  READY",
+    TextColor3 = Color3.fromRGB(255, 100, 110),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Right,
+}, top)
 
 local function getHumanoid()
     local character = player.Character or player.CharacterAdded:Wait()
@@ -172,7 +183,7 @@ make("TextLabel", {
     Size = UDim2.fromOffset(350, 17),
     Font = Enum.Font.GothamBold,
     Text = "MOVEMENT SETTINGS",
-    TextColor3 = Color3.fromRGB(255, 153, 74),
+    TextColor3 = Color3.fromRGB(255, 59, 78),
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, panel)
@@ -193,7 +204,7 @@ end)
 local reset = make("TextButton", {
     Position = UDim2.fromOffset(16, 390),
     Size = UDim2.fromOffset(350, 32),
-    BackgroundColor3 = Color3.fromRGB(178, 83, 25),
+    BackgroundColor3 = Color3.fromRGB(229, 25, 45),
     Text = "RESET DEFAULTS",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -206,7 +217,7 @@ local toggle = make("TextButton", {
     Name = "AbyssToggle",
     Size = UDim2.fromOffset(48, 48),
     Position = UDim2.new(0, 18, 0.5, -24),
-    BackgroundColor3 = Color3.fromRGB(24, 21, 18),
+    BackgroundColor3 = Color3.fromRGB(9, 9, 13),
     Text = "A",
     TextColor3 = red,
     Font = Enum.Font.GothamBlack,
@@ -216,22 +227,22 @@ local toggle = make("TextButton", {
 make("UICorner", {CornerRadius = UDim.new(1, 0)}, toggle)
 make("UIStroke", {Color = red, Thickness = 2}, toggle)
 make("UIGradient", {
-    Color = ColorSequence.new(Color3.fromRGB(38, 29, 22), Color3.fromRGB(13, 14, 17)),
+    Color = ColorSequence.new(Color3.fromRGB(28, 10, 15), Color3.fromRGB(5, 5, 7)),
     Rotation = 45
 }, toggle)
 local toggleTip = make("TextLabel", {
-    BackgroundColor3 = Color3.fromRGB(18, 18, 21),
+    BackgroundColor3 = Color3.fromRGB(10, 9, 13),
     BackgroundTransparency = 0.05,
     Position = UDim2.new(0, 74, 0.5, -13),
     Size = UDim2.fromOffset(112, 26),
     Font = Enum.Font.GothamBold,
     Text = "ABYSS CLIENT",
-    TextColor3 = Color3.fromRGB(255, 157, 76),
+    TextColor3 = Color3.fromRGB(255, 100, 110),
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Center,
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, toggleTip)
-make("UIStroke", {Color = Color3.fromRGB(112, 64, 34), Thickness = 1}, toggleTip)
+make("UIStroke", {Color = Color3.fromRGB(90, 20, 30), Thickness = 1}, toggleTip)
 
 local function setOpen(open)
     panel.Visible = open
@@ -321,7 +332,7 @@ local function extraButton(label, x, y, callback)
     local button = make("TextButton", {
         Position = UDim2.fromOffset(x, y),
         Size = UDim2.fromOffset(170, 30),
-        BackgroundColor3 = Color3.fromRGB(55, 39, 28),
+        BackgroundColor3 = Color3.fromRGB(30, 14, 18),
         Text = label,
         TextColor3 = Color3.fromRGB(245, 245, 245),
         Font = Enum.Font.GothamBold,
@@ -335,7 +346,7 @@ end
 
 local function updateExtraButton(button, label, enabled)
     button.Text = label .. (enabled and "  [ON]" or "  [OFF]")
-    button.BackgroundColor3 = enabled and Color3.fromRGB(145, 76, 29) or Color3.fromRGB(55, 39, 28)
+    button.BackgroundColor3 = enabled and Color3.fromRGB(110, 11, 23) or Color3.fromRGB(30, 14, 18)
 end
 
 local function setNoclip(enabled)
@@ -438,7 +449,7 @@ local flyTitle = make("TextLabel", {
 local flyToggle = make("TextButton", {
     Position = UDim2.fromOffset(16, 255),
     Size = UDim2.new(1, -32, 0, 32),
-    BackgroundColor3 = Color3.fromRGB(178, 83, 25),
+    BackgroundColor3 = Color3.fromRGB(229, 25, 45),
     Text = "ENABLE THRAGG FLY  [F]",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -472,7 +483,7 @@ local flyStatusLabel = make("TextLabel", {
 local flySlower = make("TextButton", {
     Position = UDim2.fromOffset(16, 314),
     Size = UDim2.fromOffset(170, 27),
-    BackgroundColor3 = Color3.fromRGB(35, 35, 39),
+    BackgroundColor3 = Color3.fromRGB(22, 17, 21),
     Text = "- SLOWER",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -484,7 +495,7 @@ make("UICorner", {CornerRadius = UDim.new(0, 5)}, flySlower)
 local flyFaster = make("TextButton", {
     Position = UDim2.fromOffset(196, 314),
     Size = UDim2.fromOffset(170, 27),
-    BackgroundColor3 = Color3.fromRGB(35, 35, 39),
+    BackgroundColor3 = Color3.fromRGB(22, 17, 21),
     Text = "+ FASTER",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -649,7 +660,7 @@ local function stopThraggFly()
     setFlyTrail(false)
     if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = normalFov end
     flyToggle.Text = "ENABLE THRAGG FLY  [F]"
-    flyToggle.BackgroundColor3 = Color3.fromRGB(178, 83, 25)
+    flyToggle.BackgroundColor3 = Color3.fromRGB(229, 25, 45)
     flyStatusLabel.Text = "STATUS: STANDBY"
     flyStatusLabel.TextColor3 = Color3.fromRGB(175, 180, 190)
     if flyRenderConnection then flyRenderConnection:Disconnect(); flyRenderConnection = nil end
@@ -673,9 +684,9 @@ local function startThraggFly()
     normalFov = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
     setFlyTrail(true)
     flyToggle.Text = "DISABLE THRAGG FLY  [F]"
-    flyToggle.BackgroundColor3 = Color3.fromRGB(190, 103, 32)
+    flyToggle.BackgroundColor3 = Color3.fromRGB(255, 59, 78)
     flyStatusLabel.Text = "STATUS: FLIGHT ACTIVE"
-    flyStatusLabel.TextColor3 = Color3.fromRGB(255, 170, 90)
+    flyStatusLabel.TextColor3 = Color3.fromRGB(255, 135, 145)
     flyHumanoid.AutoRotate = false
     flyHumanoid.PlatformStand = true
 
@@ -827,7 +838,7 @@ local fovLabel = make("TextLabel", {
 local fovBox = make("TextBox", {
     Position = UDim2.fromOffset(165, 560),
     Size = UDim2.fromOffset(90, 32),
-    BackgroundColor3 = Color3.fromRGB(30,31,37),
+    BackgroundColor3 = Color3.fromRGB(17,17,23),
     Text = tostring(math.floor((workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView) or 70)),
     TextColor3 = Color3.new(1,1,1),
     Font = Enum.Font.GothamBold,
@@ -840,7 +851,7 @@ make("UICorner", {CornerRadius = UDim.new(0,7)}, fovBox)
 local applyFov = make("TextButton", {
     Position = UDim2.fromOffset(265, 560),
     Size = UDim2.fromOffset(100, 32),
-    BackgroundColor3 = Color3.fromRGB(174,83,29),
+    BackgroundColor3 = Color3.fromRGB(229,25,45),
     Text = "APPLY FOV",
     TextColor3 = Color3.new(1,1,1),
     Font = Enum.Font.GothamBold,
@@ -852,7 +863,7 @@ make("UICorner", {CornerRadius = UDim.new(0,7)}, applyFov)
 local resetFov = make("TextButton", {
     Position = UDim2.fromOffset(16, 602),
     Size = UDim2.fromOffset(349, 30),
-    BackgroundColor3 = Color3.fromRGB(38,39,45),
+    BackgroundColor3 = Color3.fromRGB(24,18,22),
     Text = "RESET CAMERA FOV",
     TextColor3 = Color3.fromRGB(235,235,240),
     Font = Enum.Font.GothamBold,
@@ -882,21 +893,21 @@ end)
 -- Keep the title bar fixed while the controls below it scroll.
 local scrollBody = make("ScrollingFrame", {
     Name = "ControlsScroll",
-    Position = UDim2.fromOffset(8, 49),
-    Size = UDim2.new(1, -16, 1, -57),
+    Position = UDim2.fromOffset(178, 55),
+    Size = UDim2.new(1, -188, 1, -63),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ScrollBarThickness = 7,
     ScrollBarImageColor3 = red,
-    CanvasSize = UDim2.fromOffset(0, 760),
+    CanvasSize = UDim2.fromOffset(1100, 760),
     AutomaticCanvasSize = Enum.AutomaticSize.None,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
+    ScrollingDirection = Enum.ScrollingDirection.XY,
     Active = true,
 }, panel)
 
 
 make("UICorner", {CornerRadius = UDim.new(0, 9)}, scrollBody)
-make("UIStroke", {Color = Color3.fromRGB(74, 48, 33), Thickness = 1, Transparency = 0.25}, scrollBody)
+make("UIStroke", {Color = Color3.fromRGB(60, 25, 32), Thickness = 1, Transparency = 0.25}, scrollBody)
 
 -- Consistent premium hover feedback for buttons and a cleaner input finish.
 local TweenService = game:GetService("TweenService")
@@ -909,7 +920,7 @@ for _, item in ipairs(panel:GetDescendants()) do
         item.AutoButtonColor = false
         item.MouseEnter:Connect(function()
             TweenService:Create(item, TweenInfo.new(0.12), {
-                BackgroundColor3 = Color3.fromRGB(190, 91, 34)
+                BackgroundColor3 = Color3.fromRGB(255, 59, 78)
             }):Play()
         end)
         item.MouseLeave:Connect(function()
@@ -921,7 +932,7 @@ for _, item in ipairs(panel:GetDescendants()) do
         if not item:FindFirstChildOfClass("UICorner") then
             make("UICorner", {CornerRadius = UDim.new(0, 7)}, item)
         end
-        make("UIStroke", {Color = Color3.fromRGB(76, 77, 86), Thickness = 1, Transparency = 0.55}, item)
+        make("UIStroke", {Color = Color3.fromRGB(65, 38, 45), Thickness = 1, Transparency = 0.55}, item)
     end
 end
 
@@ -935,7 +946,7 @@ for _, child in ipairs(panel:GetChildren()) do
         and not child:IsA("UIGradient")
         and not child:IsA("UIScale") then
         local p = child.Position
-        child.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset - 49)
+        child.Position = UDim2.new(p.X.Scale, p.X.Offset + 180, p.Y.Scale, p.Y.Offset - 55)
         child.Parent = scrollBody
     end
 end
@@ -955,7 +966,7 @@ if UserInputService.TouchEnabled then
         local button = make("TextButton", {
             Position = UDim2.fromOffset(x, y),
             Size = UDim2.fromOffset(width, 46),
-            BackgroundColor3 = accent and Color3.fromRGB(139, 70, 29) or Color3.fromRGB(24, 26, 31),
+            BackgroundColor3 = accent and Color3.fromRGB(110, 11, 23) or Color3.fromRGB(24, 26, 31),
             BackgroundTransparency = 0.1,
             Text = label,
             TextColor3 = Color3.new(1, 1, 1),
@@ -993,14 +1004,14 @@ end
 -- PLAYER BROWSER // spectate and basic live status for players in YOUR experience.
 local playerTools = make("Frame", {
     Name = "PlayerBrowser",
-    Position = UDim2.fromOffset(390, 8),
+    Position = UDim2.fromOffset(570, 8),
     Size = UDim2.fromOffset(510, 520),
     BackgroundColor3 = Color3.fromRGB(18, 19, 23),
     BackgroundTransparency = 0.08,
     BorderSizePixel = 0,
 }, scrollBody)
 make("UICorner", {CornerRadius = UDim.new(0, 9)}, playerTools)
-make("UIStroke", {Color = Color3.fromRGB(84, 57, 39), Transparency = 0.25, Thickness = 1}, playerTools)
+make("UIStroke", {Color = Color3.fromRGB(74, 25, 35), Transparency = 0.25, Thickness = 1}, playerTools)
 
 make("TextLabel", {
     BackgroundTransparency = 1,
@@ -1027,7 +1038,7 @@ local playerCountLabel = make("TextLabel", {
 local stopSpectateButton = make("TextButton", {
     Position = UDim2.fromOffset(16, 64),
     Size = UDim2.fromOffset(478, 32),
-    BackgroundColor3 = Color3.fromRGB(116, 61, 28),
+    BackgroundColor3 = Color3.fromRGB(110, 11, 23),
     Text = "STOP SPECTATING",
     TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold,
@@ -1137,3 +1148,168 @@ player.CharacterAdded:Connect(function()
     if not spectateTarget then task.defer(restoreLocalCamera) end
 end)
 refreshPlayerBrowser()
+
+
+-- ABYSS LAUNCHER-STYLE SIDEBAR // fixed navigation for the main workspace.
+local sidebar = make("Frame", {
+    Name = "AbyssSidebar",
+    Position = UDim2.fromOffset(8, 55),
+    Size = UDim2.new(0, 158, 1, -63),
+    BackgroundColor3 = Color3.fromRGB(9, 8, 12),
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 12)}, sidebar)
+make("UIStroke", {Color = Color3.fromRGB(42, 18, 25), Thickness = 1, Transparency = 0.08}, sidebar)
+
+local logoMark = make("TextLabel", {
+    Position = UDim2.fromOffset(13, 14),
+    Size = UDim2.fromOffset(38, 38),
+    BackgroundColor3 = Color3.fromRGB(31, 8, 15),
+    Text = "A",
+    TextColor3 = Color3.fromRGB(255, 59, 78),
+    Font = Enum.Font.GothamBlack,
+    TextSize = 25,
+    BorderSizePixel = 0,
+}, sidebar)
+make("UICorner", {CornerRadius = UDim.new(0, 10)}, logoMark)
+make("UIStroke", {Color = Color3.fromRGB(229, 25, 45), Thickness = 1, Transparency = 0.25}, logoMark)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(59, 14),
+    Size = UDim2.fromOffset(88, 20),
+    Font = Enum.Font.GothamBlack,
+    Text = "ABYSS",
+    TextColor3 = Color3.fromRGB(245, 242, 243),
+    TextSize = 16,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, sidebar)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(59, 34),
+    Size = UDim2.fromOffset(90, 16),
+    Font = Enum.Font.Gotham,
+    Text = "PERSONAL CLIENT",
+    TextColor3 = Color3.fromRGB(145, 132, 138),
+    TextSize = 8,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, sidebar)
+
+make("Frame", {
+    Position = UDim2.fromOffset(12, 66),
+    Size = UDim2.new(1, -24, 0, 1),
+    BackgroundColor3 = Color3.fromRGB(47, 22, 29),
+    BorderSizePixel = 0,
+}, sidebar)
+
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(14, 79),
+    Size = UDim2.new(1, -28, 0, 18),
+    Font = Enum.Font.GothamBold,
+    Text = "WORKSPACE",
+    TextColor3 = Color3.fromRGB(128, 112, 119),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, sidebar)
+
+local navButtons = {}
+local activeNav = nil
+local function addNavButton(label, sublabel, y, canvasX, canvasY)
+    local button = make("TextButton", {
+        Name = "Nav_" .. label:gsub("%s+", ""),
+        Position = UDim2.fromOffset(8, y),
+        Size = UDim2.new(1, -16, 0, 48),
+        BackgroundColor3 = Color3.fromRGB(15, 12, 17),
+        BackgroundTransparency = 1,
+        Text = "",
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+    }, sidebar)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, button)
+    local marker = make("Frame", {
+        Position = UDim2.fromOffset(0, 9),
+        Size = UDim2.fromOffset(3, 30),
+        BackgroundColor3 = Color3.fromRGB(229, 25, 45),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+    }, button)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(13, 7),
+        Size = UDim2.new(1, -20, 0, 18),
+        Font = Enum.Font.GothamBold,
+        Text = label,
+        TextColor3 = Color3.fromRGB(226, 220, 223),
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, button)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(13, 25),
+        Size = UDim2.new(1, -20, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = sublabel,
+        TextColor3 = Color3.fromRGB(125, 115, 120),
+        TextSize = 8,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, button)
+    navButtons[#navButtons + 1] = {button = button, marker = marker, label = label}
+    button.Activated:Connect(function()
+        if activeNav then
+            activeNav.button.BackgroundTransparency = 1
+            activeNav.marker.BackgroundTransparency = 1
+        end
+        activeNav = navButtons[#navButtons]
+        button.BackgroundColor3 = Color3.fromRGB(43, 10, 18)
+        button.BackgroundTransparency = 0
+        marker.BackgroundTransparency = 0
+        scrollBody.CanvasPosition = Vector2.new(canvasX, canvasY)
+    end)
+    return button
+end
+
+addNavButton("MOVEMENT", "Speed / jump / extras", 108, 0, 0)
+addNavButton("FLIGHT", "Thragg flight module", 160, 0, 175)
+addNavButton("VISUALS", "Camera / field of view", 212, 0, 470)
+addNavButton("PLAYERS", "Live server browser", 264, 560, 0)
+
+make("Frame", {
+    Position = UDim2.new(0, 12, 1, -68),
+    Size = UDim2.new(1, -24, 0, 1),
+    BackgroundColor3 = Color3.fromRGB(47, 22, 29),
+    BorderSizePixel = 0,
+}, sidebar)
+local sessionDot = make("Frame", {
+    Position = UDim2.new(0, 15, 1, -48),
+    Size = UDim2.fromOffset(7, 7),
+    BackgroundColor3 = Color3.fromRGB(61, 220, 132),
+    BorderSizePixel = 0,
+}, sidebar)
+make("UICorner", {CornerRadius = UDim.new(1, 0)}, sessionDot)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 29, 1, -54),
+    Size = UDim2.new(1, -40, 0, 18),
+    Font = Enum.Font.GothamBold,
+    Text = "LOCAL SESSION",
+    TextColor3 = Color3.fromRGB(190, 184, 188),
+    TextSize = 8,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, sidebar)
+make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 29, 1, -38),
+    Size = UDim2.new(1, -40, 0, 14),
+    Font = Enum.Font.Gotham,
+    Text = "CLIENT READY",
+    TextColor3 = Color3.fromRGB(112, 125, 116),
+    TextSize = 8,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, sidebar)
+
+-- Default active destination.
+navButtons[1].button.BackgroundColor3 = Color3.fromRGB(43, 10, 18)
+navButtons[1].button.BackgroundTransparency = 0
+navButtons[1].marker.BackgroundTransparency = 0
+activeNav = navButtons[1]
