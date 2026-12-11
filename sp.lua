@@ -477,26 +477,28 @@ local function poseJoint(name, transform)
 end
 
 local function applyThraggPose()
-    -- Arms swept back for the locked-in flight silhouette.
-    local sway = math.sin(os.clock() * 2.5) * math.rad(1.5)
+    -- Crossed-behind-back flight pose with a subtle idle sway.
+    local sway = math.sin(os.clock() * 2.5) * math.rad(1.2)
 
     if flyRig == "R6" then
+        -- Sweep upper arms behind the torso and angle them inward.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-75) + sway, 0, math.rad(8)))
+            CFrame.Angles(math.rad(-92) + sway, math.rad(-24), math.rad(18)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-75) - sway, 0, math.rad(-8)))
+            CFrame.Angles(math.rad(-92) - sway, math.rad(24), math.rad(-18)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
         poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
+        -- R15 shoulders sweep back/in; elbows fold to bring forearms together.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-70) + sway, 0, math.rad(8)))
+            CFrame.Angles(math.rad(-88) + sway, math.rad(-22), math.rad(16)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-70) - sway, 0, math.rad(-8)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-30), 0, 0))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-30), 0, 0))
-        poseJoint("RightWrist", CFrame.Angles(math.rad(8), 0, 0))
-        poseJoint("LeftWrist", CFrame.Angles(math.rad(8), 0, 0))
+            CFrame.Angles(math.rad(-88) - sway, math.rad(22), math.rad(-16)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-82), 0, math.rad(-8)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-82), 0, math.rad(8)))
+        poseJoint("RightWrist", CFrame.Angles(math.rad(12), 0, math.rad(-6)))
+        poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
         poseJoint("LeftHip", CFrame.Angles(math.rad(-3), 0, math.rad(-2)))
         poseJoint("Neck", CFrame.Angles(math.rad(-7), 0, 0))
@@ -578,8 +580,8 @@ local function startThraggFly()
         if flatLook.Magnitude > 0.01 then
             -- Ease into a forward "locked-in" lean while W is held, then level out.
             local targetLean = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
-            local desiredLean = targetLean > 0 and math.rad(28)
-                or (targetLean < 0 and math.rad(-10) or 0)
+            local desiredLean = targetLean > 0 and math.rad(-28)
+                or (targetLean < 0 and math.rad(10) or 0)
             local blend = math.clamp(deltaTime * 8, 0, 1)
             flyLean += (desiredLean - flyLean) * blend
 
