@@ -285,6 +285,138 @@ player.CharacterAdded:Connect(function()
 end)
 
 
+-- ABYSS MOVEMENT EXTRAS // local-player controls for your own experience.
+local extrasHeader = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 426),
+    Size = UDim2.fromOffset(350, 18),
+    Font = Enum.Font.GothamBold,
+    Text = "EXTRA MOVEMENT",
+    TextColor3 = red,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local noclipEnabled = false
+local infiniteJumpEnabled = false
+local dashEnabled = false
+local sprintEnabled = false
+local noclipOriginal = {}
+local noclipConnection
+local dashReady = true
+
+local function extraButton(label, x, y, callback)
+    local button = make("TextButton", {
+        Position = UDim2.fromOffset(x, y),
+        Size = UDim2.fromOffset(170, 30),
+        BackgroundColor3 = Color3.fromRGB(55, 39, 28),
+        Text = label,
+        TextColor3 = Color3.fromRGB(245, 245, 245),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        BorderSizePixel = 0,
+    }, panel)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, button)
+    button.Activated:Connect(callback)
+    return button
+end
+
+local function updateExtraButton(button, label, enabled)
+    button.Text = label .. (enabled and "  [ON]" or "  [OFF]")
+    button.BackgroundColor3 = enabled and Color3.fromRGB(145, 76, 29) or Color3.fromRGB(55, 39, 28)
+end
+
+local function setNoclip(enabled)
+    noclipEnabled = enabled
+    if not enabled then
+        for part, original in pairs(noclipOriginal) do
+            if part and part.Parent then part.CanCollide = original end
+        end
+        table.clear(noclipOriginal)
+    end
+end
+
+noclipConnection = RunService.Stepped:Connect(function()
+    if not noclipEnabled then return end
+    local char = player.Character
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            if noclipOriginal[part] == nil then noclipOriginal[part] = part.CanCollide end
+            part.CanCollide = false
+        end
+    end
+end)
+
+local noclipButton = extraButton("NOCLIP  [OFF]", 16, 448, function()
+    setNoclip(not noclipEnabled)
+    updateExtraButton(noclipButton, "NOCLIP", noclipEnabled)
+end)
+
+local infiniteJumpButton = extraButton("INFINITE JUMP  [OFF]", 196, 448, function()
+    infiniteJumpEnabled = not infiniteJumpEnabled
+    updateExtraButton(infiniteJumpButton, "INFINITE JUMP", infiniteJumpEnabled)
+end)
+
+local dashButton = extraButton("DASH  [Q]  [OFF]", 16, 486, function()
+    dashEnabled = not dashEnabled
+    updateExtraButton(dashButton, "DASH  [Q]", dashEnabled)
+end)
+
+local sprintButton = extraButton("SPRINT  [SHIFT]  [OFF]", 196, 486, function()
+    sprintEnabled = not sprintEnabled
+    updateExtraButton(sprintButton, "SPRINT  [SHIFT]", sprintEnabled)
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.WalkSpeed = sprintEnabled and 24 or (tonumber(speedBox.Text) or DEFAULT_SPEED)
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if not infiniteJumpEnabled then return end
+    local char = player.Character
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Health > 0 then
+        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+        if sprintEnabled then
+            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then humanoid.WalkSpeed = 24 end
+        end
+    elseif input.KeyCode == Enum.KeyCode.Q and dashEnabled and dashReady then
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local camera = workspace.CurrentCamera
+        if root and camera then
+            dashReady = false
+            local look = camera.CFrame.LookVector
+            local flat = Vector3.new(look.X, 0, look.Z)
+            if flat.Magnitude > 0.01 then
+                root.AssemblyLinearVelocity = flat.Unit * 82 + Vector3.new(0, math.max(root.AssemblyLinearVelocity.Y, 8), 0)
+            end
+            task.delay(1.1, function() dashReady = true end)
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+        if sprintEnabled then
+            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then humanoid.WalkSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED end
+        end
+    end
+end)
+
+player.CharacterAdded:Connect(function()
+    table.clear(noclipOriginal)
+end)
+
 -- THRAGG FLY // integrated into the main Abyss panel.
 -- Automatically detects R6/R15 and adapts the flight pose.
 local RunService = game:GetService("RunService")
