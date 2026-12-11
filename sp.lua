@@ -2718,3 +2718,123 @@ for _, item in ipairs(gui:GetDescendants()) do
         end
     end
 end
+
+-- GHOST QUALITY PASS // animated open/close, consistent navigation, and a clearer header.
+local ghostTweenService = game:GetService("TweenService")
+local ghostBaseScale = panelScale.Scale
+local ghostOpenTween
+local ghostOpenToken = 0
+
+-- Compact header metadata to give the dashboard a launcher-style identity.
+local headerMeta = make("TextLabel", {
+    Name = "GhostHeaderMeta",
+    BackgroundTransparency = 1,
+    Position = UDim2.new(1, -390, 0, 0),
+    Size = UDim2.fromOffset(112, 68),
+    Font = Enum.Font.GothamBold,
+    Text = "LOCAL SESSION",
+    TextColor3 = Color3.fromRGB(177, 190, 207),
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Right,
+}, top)
+local headerDivider = make("Frame", {
+    Name = "GhostHeaderDivider",
+    Position = UDim2.new(1, -265, 0, 19),
+    Size = UDim2.fromOffset(1, 30),
+    BackgroundColor3 = Color3.fromRGB(155, 166, 181),
+    BackgroundTransparency = 0.55,
+    BorderSizePixel = 0,
+}, top)
+local headerHint = make("TextLabel", {
+    Name = "GhostHeaderHint",
+    BackgroundTransparency = 1,
+    Position = UDim2.new(1, -253, 0, 0),
+    Size = UDim2.fromOffset(78, 68),
+    Font = Enum.Font.GothamBold,
+    Text = "CTRL  /  MENU",
+    TextColor3 = Color3.fromRGB(177, 190, 207),
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Center,
+}, top)
+
+-- Use one navigation handler as the final authority so every tab highlights
+-- consistently and its scroll destination cannot be overwritten by old callbacks.
+local function setGhostNavigation(activeButton, activeMarker, canvasY)
+    for _, entry in ipairs(navButtons) do
+        entry.button.BackgroundTransparency = 1
+        entry.marker.BackgroundTransparency = 1
+    end
+    systemNav.BackgroundTransparency = 1
+    systemMarker.BackgroundTransparency = 1
+    themeNav.BackgroundTransparency = 1
+    themeMarker.BackgroundTransparency = 1
+
+    if activeButton then
+        activeButton.BackgroundColor3 = ghostThemes[selectedTheme].surface
+        activeButton.BackgroundTransparency = 0.12
+    end
+    if activeMarker then
+        activeMarker.BackgroundColor3 = ghostThemes[selectedTheme].accent
+        activeMarker.BackgroundTransparency = 0
+    end
+    ghostTweenService:Create(scrollBody, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        CanvasPosition = Vector2.new(0, canvasY)
+    }):Play()
+end
+
+for _, entry in ipairs(navButtons) do
+    entry.button.Activated:Connect(function()
+        activeNav = entry
+        local destinations = {
+            MOVEMENT = 0,
+            FLIGHT = 170,
+            VISUALS = 740,
+            PLAYERS = 0,
+            MUSIC = 520,
+        }
+        setGhostNavigation(entry.button, entry.marker, destinations[entry.label] or 0)
+    end)
+end
+systemNav.Activated:Connect(function()
+    setGhostNavigation(systemNav, systemMarker, 1010)
+end)
+themeNav.Activated:Connect(function()
+    setGhostNavigation(themeNav, themeMarker, 1240)
+end)
+
+-- Smooth scale-in / scale-out without changing the responsive base size.
+setOpen = function(open)
+    ghostOpenToken += 1
+    local token = ghostOpenToken
+    if ghostOpenTween then
+        ghostOpenTween:Cancel()
+        ghostOpenTween = nil
+    end
+
+    toggleTip.Visible = not open
+    if open then
+        panel.Visible = true
+        panelScale.Scale = ghostBaseScale * 0.94
+        ghostOpenTween = ghostTweenService:Create(panelScale,
+            TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            {Scale = ghostBaseScale})
+        ghostOpenTween:Play()
+    else
+        ghostOpenTween = ghostTweenService:Create(panelScale,
+            TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+            {Scale = ghostBaseScale * 0.96})
+        ghostOpenTween:Play()
+        task.delay(0.14, function()
+            if ghostOpenToken == token and not panel.Visible == false then
+                panel.Visible = false
+            elseif ghostOpenToken == token then
+                panel.Visible = false
+            end
+            panelScale.Scale = ghostBaseScale
+        end)
+    end
+end
+
+-- Recompute the opening scale if the script's initial responsive setup changed it.
+ghostBaseScale = panelScale.Scale
+
