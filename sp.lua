@@ -40,8 +40,8 @@ end
 local red = Color3.fromRGB(210, 35, 45)
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(300, 250),
-    Position = UDim2.new(0.5, -150, 0.5, -125),
+    Size = UDim2.fromOffset(300, 370),
+    Position = UDim2.new(0.5, -150, 0.5, -185),
     BackgroundColor3 = Color3.fromRGB(15, 15, 18),
     BorderSizePixel = 0,
     Visible = false,
@@ -146,7 +146,7 @@ local jumpBox = addControl("JUMP POWER", 132, DEFAULT_JUMP, MIN_JUMP, MAX_JUMP, 
 end)
 
 local reset = make("TextButton", {
-    Position = UDim2.fromOffset(16, 204),
+    Position = UDim2.fromOffset(16, 326),
     Size = UDim2.new(1, -32, 0, 32),
     BackgroundColor3 = Color3.fromRGB(115, 25, 32),
     Text = "RESET DEFAULTS",
@@ -232,4 +232,223 @@ player.CharacterAdded:Connect(function()
         humanoid.WalkSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
         humanoid.JumpPower = tonumber(jumpBox.Text) or DEFAULT_JUMP
     end
+end)
+
+
+-- THRAGG FLY // integrated into the main Abyss panel.
+-- Automatically detects R6/R15 and adapts the flight pose.
+local RunService = game:GetService("RunService")
+local flySpeed = 75
+local flying = false
+local flyCharacter, flyHumanoid, flyRoot, flyAttachment, flyVelocity, flyOrientation
+local flyRig = "Unknown"
+local flyMotors = {}
+local flyRenderConnection
+local flyHeld = {W=false, A=false, S=false, D=false}
+
+local flyTitle = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 245),
+    Size = UDim2.new(1, -32, 0, 20),
+    Font = Enum.Font.GothamBold,
+    Text = "THRAGG FLY  //  " .. flyRig,
+    TextColor3 = red,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local flyToggle = make("TextButton", {
+    Position = UDim2.fromOffset(16, 270),
+    Size = UDim2.new(1, -32, 0, 32),
+    BackgroundColor3 = Color3.fromRGB(115, 25, 32),
+    Text = "ENABLE THRAGG FLY  [F]",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, flyToggle)
+
+local flySpeedLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 307),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.Gotham,
+    Text = "FLIGHT SPEED: 75",
+    TextColor3 = Color3.fromRGB(225, 225, 230),
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local flySlower = make("TextButton", {
+    Position = UDim2.fromOffset(16, 329),
+    Size = UDim2.fromOffset(125, 27),
+    BackgroundColor3 = Color3.fromRGB(35, 35, 39),
+    Text = "- SLOWER",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 5)}, flySlower)
+
+local flyFaster = make("TextButton", {
+    Position = UDim2.new(1, -141, 0, 329),
+    Size = UDim2.fromOffset(125, 27),
+    BackgroundColor3 = Color3.fromRGB(35, 35, 39),
+    Text = "+ FASTER",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 5)}, flyFaster)
+
+local function collectFlyMotors()
+    flyMotors = {}
+    if not flyCharacter then return end
+    for _, item in ipairs(flyCharacter:GetDescendants()) do
+        if item:IsA("Motor6D") then flyMotors[item.Name] = item end
+    end
+end
+
+local function poseJoint(name, transform)
+    local motor = flyMotors[name]
+    if motor and motor.Parent then motor.Transform = transform end
+end
+
+local function applyThraggPose()
+    local sway = math.sin(os.clock() * 7) * math.rad(2)
+    if flyRig == "R6" then
+        poseJoint("Right Shoulder", CFrame.Angles(math.rad(-105) + sway, 0, math.rad(12)))
+        poseJoint("Left Shoulder", CFrame.Angles(math.rad(-105) - sway, 0, math.rad(-12)))
+        poseJoint("Right Hip", CFrame.Angles(math.rad(18), 0, math.rad(4)))
+        poseJoint("Left Hip", CFrame.Angles(math.rad(18), 0, math.rad(-4)))
+        poseJoint("Neck", CFrame.Angles(math.rad(-12), 0, 0))
+    else
+        poseJoint("RightShoulder", CFrame.Angles(math.rad(-100) + sway, 0, math.rad(10)))
+        poseJoint("LeftShoulder", CFrame.Angles(math.rad(-100) - sway, 0, math.rad(-10)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-18), 0, 0))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-18), 0, 0))
+        poseJoint("RightHip", CFrame.Angles(math.rad(15), 0, math.rad(3)))
+        poseJoint("LeftHip", CFrame.Angles(math.rad(15), 0, math.rad(-3)))
+        poseJoint("Neck", CFrame.Angles(math.rad(-10), 0, 0))
+    end
+end
+
+local function resetThraggPose()
+    for _, motor in pairs(flyMotors) do
+        if motor and motor.Parent then motor.Transform = CFrame.new() end
+    end
+end
+
+local function stopThraggFly()
+    flying = false
+    flyToggle.Text = "ENABLE THRAGG FLY  [F]"
+    flyToggle.BackgroundColor3 = Color3.fromRGB(115, 25, 32)
+    if flyRenderConnection then flyRenderConnection:Disconnect(); flyRenderConnection = nil end
+    if flyVelocity then flyVelocity:Destroy(); flyVelocity = nil end
+    if flyOrientation then flyOrientation:Destroy(); flyOrientation = nil end
+    if flyAttachment then flyAttachment:Destroy(); flyAttachment = nil end
+    resetThraggPose()
+    if flyHumanoid then
+        flyHumanoid.PlatformStand = false
+        flyHumanoid.AutoRotate = true
+        flyHumanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+    end
+end
+
+local function startThraggFly()
+    if not flyCharacter or not flyHumanoid or not flyRoot or flyHumanoid.Health <= 0 then return end
+    stopThraggFly()
+    flying = true
+    flyToggle.Text = "DISABLE THRAGG FLY  [F]"
+    flyToggle.BackgroundColor3 = Color3.fromRGB(35, 115, 60)
+    flyHumanoid.AutoRotate = false
+    flyHumanoid.PlatformStand = true
+
+    flyAttachment = Instance.new("Attachment")
+    flyAttachment.Name = "AbyssThraggAttachment"
+    flyAttachment.Parent = flyRoot
+
+    flyVelocity = Instance.new("LinearVelocity")
+    flyVelocity.Name = "AbyssThraggVelocity"
+    flyVelocity.Attachment0 = flyAttachment
+    flyVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+    flyVelocity.VectorVelocity = Vector3.zero
+    flyVelocity.MaxForce = math.huge
+    flyVelocity.Parent = flyRoot
+
+    flyOrientation = Instance.new("AlignOrientation")
+    flyOrientation.Name = "AbyssThraggOrientation"
+    flyOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
+    flyOrientation.Attachment0 = flyAttachment
+    flyOrientation.Responsiveness = 18
+    flyOrientation.MaxTorque = math.huge
+    flyOrientation.Parent = flyRoot
+
+    flyRenderConnection = RunService.RenderStepped:Connect(function()
+        if not flying or not flyRoot or not flyRoot.Parent then return end
+        applyThraggPose()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local direction = Vector3.zero
+        if flyHeld.W then direction += camera.CFrame.LookVector end
+        if flyHeld.S then direction -= camera.CFrame.LookVector end
+        if flyHeld.D then direction += camera.CFrame.RightVector end
+        if flyHeld.A then direction -= camera.CFrame.RightVector end
+        if direction.Magnitude > 0 then direction = direction.Unit end
+        local vertical = (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)
+            - (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
+        flyVelocity.VectorVelocity = direction * flySpeed + Vector3.new(0, vertical * flySpeed, 0)
+        local look = camera.CFrame.LookVector
+        local flatLook = Vector3.new(look.X, math.max(-0.25, look.Y), look.Z)
+        if flatLook.Magnitude > 0.01 then
+            flyOrientation.CFrame = CFrame.lookAt(flyRoot.Position, flyRoot.Position + flatLook.Unit)
+        end
+    end)
+end
+
+local function bindFlyCharacter(char)
+    if flying then stopThraggFly() end
+    flyCharacter = char
+    flyHumanoid = char:WaitForChild("Humanoid")
+    flyRoot = char:WaitForChild("HumanoidRootPart")
+    flyRig = flyHumanoid.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15"
+    flyTitle.Text = "THRAGG FLY  //  " .. flyRig .. " AUTO-DETECTED"
+    collectFlyMotors()
+    flyHumanoid.Died:Connect(stopThraggFly)
+end
+
+player.CharacterAdded:Connect(bindFlyCharacter)
+if player.Character then task.spawn(bindFlyCharacter, player.Character) end
+
+flyToggle.Activated:Connect(function()
+    if flying then stopThraggFly() else startThraggFly() end
+end)
+flySlower.Activated:Connect(function()
+    flySpeed = math.max(25, flySpeed - 10)
+    flySpeedLabel.Text = "FLIGHT SPEED: " .. flySpeed
+end)
+flyFaster.Activated:Connect(function()
+    flySpeed = math.min(150, flySpeed + 10)
+    flySpeedLabel.Text = "FLIGHT SPEED: " .. flySpeed
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if input.KeyCode == Enum.KeyCode.W then flyHeld.W = true end
+    if input.KeyCode == Enum.KeyCode.A then flyHeld.A = true end
+    if input.KeyCode == Enum.KeyCode.S then flyHeld.S = true end
+    if input.KeyCode == Enum.KeyCode.D then flyHeld.D = true end
+    if input.KeyCode == Enum.KeyCode.F then
+        if flying then stopThraggFly() else startThraggFly() end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.W then flyHeld.W = false end
+    if input.KeyCode == Enum.KeyCode.A then flyHeld.A = false end
+    if input.KeyCode == Enum.KeyCode.S then flyHeld.S = false end
+    if input.KeyCode == Enum.KeyCode.D then flyHeld.D = false end
 end)
