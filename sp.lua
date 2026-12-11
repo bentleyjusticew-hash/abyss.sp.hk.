@@ -523,14 +523,7 @@ local function makeSonicBoom()
     if now - lastBoomTime < 0.7 then return end
     lastBoomTime = now
 
-    -- Ask the server to apply a fair, bounded knockback to nearby players.
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
-    local knockbackRemote = ReplicatedStorage:FindFirstChild("AbyssFlightKnockback")
-    if knockbackRemote and knockbackRemote:IsA("RemoteEvent") then
-        knockbackRemote:FireServer()
-    end
-
-    -- Layered white shockwave visuals; gameplay knockback is validated server-side.
+    -- Layered white shockwave visuals only.
     local TweenService = game:GetService("TweenService")
     local Debris = game:GetService("Debris")
     local origin = flyRoot.Position
