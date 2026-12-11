@@ -116,9 +116,9 @@ make("TextLabel", {
     Position = UDim2.fromOffset(12, 0),
     Size = UDim2.new(1, -55, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "A B Y S S     /     PERSONAL CLIENT",
-    TextColor3 = Color3.fromRGB(245, 245, 245),
-    TextSize = 16,
+    Text = "G H O S T     /     PERSONAL CONTROL CENTER",
+    TextColor3 = Color3.fromRGB(244, 247, 251),
+    TextSize = 15,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, top)
 
@@ -233,8 +233,8 @@ local toggle = make("TextButton", {
     Size = UDim2.fromOffset(48, 48),
     Position = UDim2.new(0, 18, 0.5, -24),
     BackgroundColor3 = Color3.fromRGB(9, 9, 13),
-    Text = "A",
-    TextColor3 = red,
+    Text = "◈",
+    TextColor3 = Color3.fromRGB(226, 233, 241),
     Font = Enum.Font.GothamBlack,
     TextSize = 25,
     BorderSizePixel = 0,
@@ -251,8 +251,8 @@ local toggleTip = make("TextLabel", {
     Position = UDim2.new(0, 74, 0.5, -13),
     Size = UDim2.fromOffset(112, 26),
     Font = Enum.Font.GothamBold,
-    Text = "ABYSS CLIENT",
-    TextColor3 = Color3.fromRGB(255, 100, 110),
+    Text = "GHOST INTERFACE",
+    TextColor3 = Color3.fromRGB(221, 228, 237),
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Center,
 }, gui)
@@ -1417,7 +1417,7 @@ make("TextLabel", {
 }, sidebar)
 
 make("Frame", {
-    Position = UDim2.fromOffset(12, 66),
+    Position = UDim2.fromOffset(12, 80),
     Size = UDim2.new(1, -24, 0, 1),
     BackgroundColor3 = Color3.fromRGB(47, 22, 29),
     BorderSizePixel = 0,
@@ -1425,7 +1425,7 @@ make("Frame", {
 
 make("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(14, 79),
+    Position = UDim2.fromOffset(14, 89),
     Size = UDim2.new(1, -28, 0, 18),
     Font = Enum.Font.GothamBold,
     Text = "MENU",
@@ -1467,12 +1467,12 @@ local function addNavButton(label, sublabel, y, canvasX, canvasY)
     }, button)
     make("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(0, 0),
-        Size = UDim2.new(1, 0, 0, 1),
-        Font = Enum.Font.Gotham,
-        Text = "",
+        Position = UDim2.fromOffset(0, 31),
+        Size = UDim2.new(1, 0, 0, 12),
+        Font = Enum.Font.GothamBold,
+        Text = ({MOVEMENT="MOVE", FLIGHT="FLY", VISUALS="VIEW", PLAYERS="USERS", MUSIC="AUDIO"})[label] or label,
         TextColor3 = Color3.fromRGB(125, 115, 120),
-        TextSize = 8,
+        TextSize = 7,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, button)
     local entry = {button = button, marker = marker, label = label}
@@ -1911,7 +1911,7 @@ make("TextLabel", {
     Position = UDim2.fromOffset(16, 12),
     Size = UDim2.new(1, -32, 0, 24),
     Font = Enum.Font.GothamBlack,
-    Text = "ABYSS MUSIC PLAYER",
+    Text = "GHOST AUDIO PLAYER",
     TextColor3 = red,
     TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -2066,13 +2066,22 @@ for _, item in ipairs(sidebar:GetChildren()) do
 end
 logoMark.BackgroundColor3 = Color3.fromRGB(91,97,106)
 logoMark.TextColor3 = ghost.text
+for _, label in ipairs(sidebar:GetChildren()) do
+    if label:IsA("TextLabel") and (label.Text == "GHOST" or label.Text == "INTERFACE") then label.Visible = false end
+end
+local sidebarBrand = make("TextLabel", {BackgroundTransparency=1, Position=UDim2.fromOffset(0,54), Size=UDim2.new(1,0,0,16), Font=Enum.Font.GothamBlack, Text="G H O S T", TextColor3=ghost.text, TextSize=10, TextXAlignment=Enum.TextXAlignment.Center}, sidebar)
+local function ghostCornerStroke(parent, color, transparency, thickness)
+    local stroke = parent:FindFirstChildOfClass("UIStroke")
+    if not stroke then stroke = make("UIStroke", {}, parent) end
+    stroke.Color=color; stroke.Transparency=transparency; stroke.Thickness=thickness
+end
 for _, item in ipairs(logoMark:GetChildren()) do if item:IsA("UIStroke") then item.Color = ghost.silver end end
 
 for _, entry in ipairs(navButtons) do
     local b = entry.button
     b.BackgroundColor3 = Color3.fromRGB(88,94,103)
     for _, child in ipairs(b:GetChildren()) do
-        if child:IsA("TextLabel") then child.TextColor3 = ghost.silver; if child.Text == "" then child.Visible = false end
+        if child:IsA("TextLabel") then child.TextColor3 = ghost.silver; child.Visible = true
         elseif child:IsA("Frame") then child.BackgroundColor3 = ghost.silver end
     end
     entry.marker.BackgroundColor3 = ghost.silver
@@ -2109,6 +2118,23 @@ musicPlay.BackgroundColor3=ghost.silver; musicPlay.TextColor3=Color3.fromRGB(30,
 musicStop.BackgroundColor3=ghost.button; musicLoopButton.BackgroundColor3=ghost.button
 musicStatus.TextColor3=ghost.muted
 musicLoopButton.Activated:Connect(function() musicLoopButton.BackgroundColor3=musicLoop and Color3.fromRGB(112,124,138) or ghost.button end)
+
+-- Raised Ghost glass cards with restrained bevel-like edges.
+for _, card in ipairs({panel, top, sidebar, playerTools, clientEnhancements, musicPanel}) do
+    ghostCornerStroke(card, card == panel and Color3.fromRGB(153,160,169) or Color3.fromRGB(118,127,138), card == panel and 0.12 or 0.3, card == panel and 2 or 1.25)
+end
+for _, card in ipairs({playerTools, clientEnhancements, musicPanel}) do
+    if not card:FindFirstChildOfClass("UIGradient") then
+        make("UIGradient", {Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(66,72,81)),ColorSequenceKeypoint.new(1,Color3.fromRGB(36,41,48))}),Rotation=90}, card)
+    end
+end
+for _, button in ipairs(gui:GetDescendants()) do
+    if button:IsA("TextButton") and button.Name ~= "AbyssToggle" then
+        if not button:FindFirstChildOfClass("UICorner") then make("UICorner",{CornerRadius=UDim.new(0,9)},button) end
+        ghostCornerStroke(button, Color3.fromRGB(133,142,153), 0.58, 1)
+    end
+end
+
 
 -- Keep the added workspace section reachable in the scroll canvas.
 scrollBody.CanvasSize = UDim2.fromOffset(1100, 1500)
