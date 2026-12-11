@@ -1137,11 +1137,11 @@ for _, item in ipairs(panel:GetDescendants()) do
         if not item:FindFirstChildOfClass("UICorner") then
             make("UICorner", {CornerRadius = UDim.new(0, 7)}, item)
         end
-        local baseColor = item.BackgroundColor3
+        local baseColor = Color3.fromRGB(65, 71, 80)
         item.AutoButtonColor = false
         item.MouseEnter:Connect(function()
             TweenService:Create(item, TweenInfo.new(0.12), {
-                BackgroundColor3 = Color3.fromRGB(255, 59, 78)
+                BackgroundColor3 = Color3.fromRGB(117, 127, 139)
             }):Play()
         end)
         item.MouseLeave:Connect(function()
