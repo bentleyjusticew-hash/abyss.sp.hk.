@@ -10,6 +10,7 @@
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -395,7 +396,6 @@ end)
 
 -- THRAGG FLY // integrated into the main Abyss panel.
 -- Automatically detects R6/R15 and adapts the flight pose.
-local RunService = game:GetService("RunService")
 local flySpeed = 75
 local flying = false
 local flyCharacter, flyHumanoid, flyRoot, flyAttachment, flyVelocity, flyOrientation
