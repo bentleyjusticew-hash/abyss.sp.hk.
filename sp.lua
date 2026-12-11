@@ -932,7 +932,8 @@ for _, child in ipairs(panel:GetChildren()) do
         and child.Name ~= "TopAccent"
         and not child:IsA("UICorner")
         and not child:IsA("UIStroke")
-        and not child:IsA("UIGradient") then
+        and not child:IsA("UIGradient")
+        and not child:IsA("UIScale") then
         local p = child.Position
         child.Position = UDim2.new(p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset - 49)
         child.Parent = scrollBody
@@ -974,6 +975,9 @@ if UserInputService.TouchEnabled then
         return button
     end
 
+    touchButton("FLY", 6, 0, 58,
+        function() if not flying then startThraggFly() end end,
+        function() if flying then stopThraggFly() end end, true)
     touchButton("W", 70, 0, 62, function() flyHeld.W = true end, function() flyHeld.W = false end, true)
     touchButton("A", 6, 54, 62, function() flyHeld.A = true end, function() flyHeld.A = false end)
     touchButton("S", 70, 54, 62, function() flyHeld.S = true end, function() flyHeld.S = false end)
