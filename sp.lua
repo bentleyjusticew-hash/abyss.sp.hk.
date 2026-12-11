@@ -114,7 +114,7 @@ make("Frame", {
 make("TextLabel", {
     BackgroundTransparency = 1,
     Position = UDim2.fromOffset(12, 0),
-    Size = UDim2.new(1, -55, 1, 0),
+    Size = UDim2.new(1, -350, 1, 0),
     Font = Enum.Font.GothamBold,
     Text = "G H O S T     /     PERSONAL CONTROL CENTER",
     TextColor3 = Color3.fromRGB(244, 247, 251),
@@ -1483,8 +1483,8 @@ local function addNavButton(label, sublabel, y, canvasX, canvasY)
             activeNav.marker.BackgroundTransparency = 1
         end
         activeNav = entry
-        button.BackgroundColor3 = Color3.fromRGB(43, 10, 18)
-        button.BackgroundTransparency = 0
+        button.BackgroundColor3 = Color3.fromRGB(132, 142, 154)
+        button.BackgroundTransparency = 0.22
         marker.BackgroundTransparency = 0
         scrollBody.CanvasPosition = Vector2.new(canvasX, canvasY)
     end)
@@ -1532,8 +1532,8 @@ make("TextLabel", {
 }, sidebar)
 
 -- Default active destination.
-navButtons[1].button.BackgroundColor3 = Color3.fromRGB(43, 10, 18)
-navButtons[1].button.BackgroundTransparency = 0
+navButtons[1].button.BackgroundColor3 = Color3.fromRGB(132, 142, 154)
+navButtons[1].button.BackgroundTransparency = 0.22
 navButtons[1].marker.BackgroundTransparency = 0
 activeNav = navButtons[1]
 
@@ -2085,6 +2085,7 @@ for _, entry in ipairs(navButtons) do
         elseif child:IsA("Frame") then child.BackgroundColor3 = ghost.silver end
     end
     entry.marker.BackgroundColor3 = ghost.silver
+    entry.marker.BackgroundTransparency = (activeNav == entry) and 0 or 1
     b.MouseEnter:Connect(function()
         if activeNav ~= entry then TweenService:Create(b,TweenInfo.new(0.14),{BackgroundTransparency=0.48}):Play() end
     end)
