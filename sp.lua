@@ -1395,25 +1395,27 @@ local logoMark = make("TextLabel", {
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, logoMark)
 make("UIStroke", {Color = Color3.fromRGB(229, 25, 45), Thickness = 1, Transparency = 0.25}, logoMark)
 
-make("TextLabel", {
+local sidebarBrand = make("TextLabel", {
+    Name = "GhostBrand",
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(0, 14),
-    Size = UDim2.new(1, 0, 0, 20),
+    Position = UDim2.fromOffset(0, 59),
+    Size = UDim2.new(1, 0, 0, 18),
     Font = Enum.Font.GothamBlack,
-    Text = "GHOST",
+    Text = "G H O S T",
     TextColor3 = Color3.fromRGB(245, 248, 252),
-    TextSize = 16,
-    TextXAlignment = Enum.TextXAlignment.Left,
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Center,
 }, sidebar)
 make("TextLabel", {
+    Name = "GhostSubtitle",
     BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(0, 34),
-    Size = UDim2.new(1, 0, 0, 16),
+    Position = UDim2.fromOffset(0, 77),
+    Size = UDim2.new(1, 0, 0, 12),
     Font = Enum.Font.Gotham,
-    Text = "INTERFACE",
-    TextColor3 = Color3.fromRGB(185, 193, 202),
-    TextSize = 8,
-    TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "PERSONAL CONTROL",
+    TextColor3 = Color3.fromRGB(153, 163, 176),
+    TextSize = 7,
+    TextXAlignment = Enum.TextXAlignment.Center,
 }, sidebar)
 
 make("Frame", {
