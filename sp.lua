@@ -2949,3 +2949,130 @@ close.BackgroundColor3 = Color3.fromRGB(48, 54, 64)
 close.TextColor3 = Color3.fromRGB(242, 246, 252)
 
 
+
+
+-- THRAGG FORM: local-only cosmetic overlay (not replicated to other clients).
+local thraggEnabled = false
+local thraggParts = {}
+local thraggOriginalColors
+local thraggHiddenHandles = {}
+
+local function thraggPart(host, label, size, offset, color, material)
+    if not host then return end
+    local p = Instance.new("Part")
+    p.Name = "GhostThragg_" .. label
+    p.Size = size
+    p.CFrame = host.CFrame * offset
+    p.Color = color
+    p.Material = material or Enum.Material.SmoothPlastic
+    p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, true
+    p.Parent = player.Character
+    local w = Instance.new("WeldConstraint")
+    w.Part0, w.Part1, w.Parent = host, p, p
+    table.insert(thraggParts, p)
+end
+
+local function clearThragg()
+    for _, p in ipairs(thraggParts) do if p.Parent then p:Destroy() end end
+    table.clear(thraggParts)
+    local char = player.Character
+    local bc = char and char:FindFirstChildOfClass("BodyColors")
+    if bc and thraggOriginalColors then
+        for key, value in pairs(thraggOriginalColors) do bc[key] = value end
+    end
+    for handle, value in pairs(thraggHiddenHandles) do
+        if handle.Parent then handle.LocalTransparencyModifier = value end
+    end
+    table.clear(thraggHiddenHandles)
+    thraggOriginalColors = nil
+end
+
+local function applyThragg()
+    local char = player.Character
+    if not char then return end
+    clearThragg()
+    local bc = char:FindFirstChildOfClass("BodyColors")
+    if bc then
+        thraggOriginalColors = {}
+        for _, key in ipairs({"HeadColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3","TorsoColor3"}) do
+            thraggOriginalColors[key] = bc[key]
+        end
+        local skin = Color3.fromRGB(221, 176, 145)
+        bc.HeadColor3, bc.LeftArmColor3, bc.RightArmColor3 = skin, skin, skin
+        bc.LeftLegColor3, bc.RightLegColor3, bc.TorsoColor3 = Color3.fromRGB(65,25,31), Color3.fromRGB(65,25,31), Color3.fromRGB(65,25,31)
+    end
+    for _, accessory in ipairs(char:GetChildren()) do
+        if accessory:IsA("Accessory") and (accessory.Name:lower():find("hair") or accessory.Name:lower():find("hat")) then
+            local h = accessory:FindFirstChild("Handle")
+            if h and h:IsA("BasePart") then
+                thraggHiddenHandles[h] = h.LocalTransparencyModifier
+                h.LocalTransparencyModifier = 1
+            end
+        end
+    end
+    local function find(names)
+        for _, name in ipairs(names) do
+            local p = char:FindFirstChild(name)
+            if p and p:IsA("BasePart") then return p end
+        end
+    end
+    local torso = find({"UpperTorso","Torso"})
+    local lower = find({"LowerTorso"})
+    local head = find({"Head"})
+    local red = Color3.fromRGB(112,18,31)
+    local dark = Color3.fromRGB(48,12,21)
+    local silver = Color3.fromRGB(190,197,207)
+    if torso then
+        thraggPart(torso,"Chestplate",Vector3.new(2.05,1.15,0.2),CFrame.new(0,0,-0.12),red,Enum.Material.Metal)
+        thraggPart(torso,"ChestEmblem",Vector3.new(0.42,0.42,0.08),CFrame.new(0,0,-0.24),silver,Enum.Material.Metal)
+        thraggPart(torso,"Collar",Vector3.new(1.05,0.17,0.28),CFrame.new(0,0.55,-0.1),dark,Enum.Material.Metal)
+        thraggPart(torso,"Cape",Vector3.new(1.5,1.65,0.07),CFrame.new(0,-0.95,0.2),dark)
+    end
+    if lower then
+        thraggPart(lower,"WaistArmor",Vector3.new(1.55,0.38,0.85),CFrame.new(0,0,0),dark,Enum.Material.Metal)
+        thraggPart(lower,"Belt",Vector3.new(1.6,0.12,0.9),CFrame.new(0,0.22,0),silver,Enum.Material.Metal)
+    end
+    for _, names in ipairs({{"RightUpperArm","Right Arm"},{"LeftUpperArm","Left Arm"}}) do
+        local arm = find(names)
+        if arm then
+            thraggPart(arm,"ShoulderGuard",Vector3.new(0.72,0.34,0.72),CFrame.new(0,0.32,0),silver,Enum.Material.Metal)
+            thraggPart(arm,"Bracer",Vector3.new(0.4,0.62,0.44),CFrame.new(0,-0.34,0),red,Enum.Material.Metal)
+        end
+    end
+    for _, names in ipairs({{"RightLowerLeg","Right Leg"},{"LeftLowerLeg","Left Leg"}}) do
+        local leg = find(names)
+        if leg then thraggPart(leg,"Boot",Vector3.new(0.55,0.65,0.58),CFrame.new(0,-0.22,0),dark,Enum.Material.Metal) end
+    end
+    if head then
+        local beard = Color3.fromRGB(70,43,34)
+        thraggPart(head,"BeardChin",Vector3.new(0.46,0.25,0.3),CFrame.new(0,-0.39,-0.08),beard)
+        thraggPart(head,"BeardLeft",Vector3.new(0.15,0.28,0.22),CFrame.new(-0.19,-0.26,-0.08),beard)
+        thraggPart(head,"BeardRight",Vector3.new(0.15,0.28,0.22),CFrame.new(0.19,-0.26,-0.08),beard)
+        thraggPart(head,"Mustache",Vector3.new(0.38,0.08,0.1),CFrame.new(0,-0.12,-0.29),beard)
+    end
+end
+
+local thraggButton = make("TextButton", {
+    Name="ThraggFormToggle", Position=UDim2.new(1,-220,0,66), Size=UDim2.fromOffset(196,32),
+    BackgroundColor3=Color3.fromRGB(49,13,22), Text="THRAGG FORM  [OFF]",
+    TextColor3=Color3.fromRGB(245,247,250), Font=Enum.Font.GothamBold, TextSize=11,
+    BorderSizePixel=0, AutoButtonColor=false,
+}, panel)
+make("UICorner",{CornerRadius=UDim.new(0,7)},thraggButton)
+make("UIStroke",{Color=Color3.fromRGB(190,197,207),Transparency=0.35,Thickness=1},thraggButton)
+thraggButton.Activated:Connect(function()
+    thraggEnabled = not thraggEnabled
+    if thraggEnabled then
+        applyThragg()
+        thraggButton.Text = "THRAGG FORM  [ON]"
+        thraggButton.BackgroundColor3 = Color3.fromRGB(112,18,31)
+    else
+        clearThragg()
+        thraggButton.Text = "THRAGG FORM  [OFF]"
+        thraggButton.BackgroundColor3 = Color3.fromRGB(49,13,22)
+    end
+end)
+player.CharacterAdded:Connect(function()
+    task.wait(0.8)
+    if thraggEnabled then applyThragg() end
+end)
