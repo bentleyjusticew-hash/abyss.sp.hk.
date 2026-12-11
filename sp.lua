@@ -41,8 +41,8 @@ end
 local red = Color3.fromRGB(255, 132, 35) -- Abyss orange accent
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(900, 560),
-    Position = UDim2.new(0.5, -450, 0.5, -280),
+    Size = UDim2.fromOffset(940, 600),
+    Position = UDim2.new(0.5, -470, 0.5, -300),
     BackgroundColor3 = Color3.fromRGB(13, 14, 17),
     BorderSizePixel = 0,
     Visible = false,
@@ -89,7 +89,7 @@ make("TextLabel", {
     Position = UDim2.fromOffset(12, 0),
     Size = UDim2.new(1, -55, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = "A B Y S S   //   PERSONAL CLIENT",
+    Text = "A B Y S S   //   PERSONAL CLIENT                                      v2.0",
     TextColor3 = Color3.fromRGB(245, 245, 245),
     TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -630,6 +630,84 @@ end)
 
 
 
+
+-- CAMERA OPTIONS // local-only visual settings.
+local cameraHeader = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 535),
+    Size = UDim2.fromOffset(350, 20),
+    Font = Enum.Font.GothamBlack,
+    Text = "CAMERA / VISUAL OPTIONS",
+    TextColor3 = red,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local fovLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 562),
+    Size = UDim2.fromOffset(145, 30),
+    Font = Enum.Font.GothamSemibold,
+    Text = "FIELD OF VIEW",
+    TextColor3 = Color3.fromRGB(225,225,230),
+    TextSize = 11,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local fovBox = make("TextBox", {
+    Position = UDim2.fromOffset(165, 560),
+    Size = UDim2.fromOffset(90, 32),
+    BackgroundColor3 = Color3.fromRGB(30,31,37),
+    Text = tostring(math.floor((workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView) or 70)),
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 13,
+    ClearTextOnFocus = false,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,7)}, fovBox)
+
+local applyFov = make("TextButton", {
+    Position = UDim2.fromOffset(265, 560),
+    Size = UDim2.fromOffset(100, 32),
+    BackgroundColor3 = Color3.fromRGB(174,83,29),
+    Text = "APPLY FOV",
+    TextColor3 = Color3.new(1,1,1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,7)}, applyFov)
+
+local resetFov = make("TextButton", {
+    Position = UDim2.fromOffset(16, 602),
+    Size = UDim2.fromOffset(349, 30),
+    BackgroundColor3 = Color3.fromRGB(38,39,45),
+    Text = "RESET CAMERA FOV",
+    TextColor3 = Color3.fromRGB(235,235,240),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0,7)}, resetFov)
+
+applyFov.Activated:Connect(function()
+    local value = tonumber(fovBox.Text)
+    if not value then
+        fovBox.Text = "70"
+        return
+    end
+    value = math.clamp(math.floor(value), 50, 100)
+    fovBox.Text = tostring(value)
+    if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = value end
+end)
+
+resetFov.Activated:Connect(function()
+    fovBox.Text = "70"
+    if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = 70 end
+end)
+
+
 -- SCROLLABLE CONTENT // mouse wheel, touch drag, and scrollbar.
 -- Keep the title bar fixed while the controls below it scroll.
 local scrollBody = make("ScrollingFrame", {
@@ -640,11 +718,43 @@ local scrollBody = make("ScrollingFrame", {
     BorderSizePixel = 0,
     ScrollBarThickness = 7,
     ScrollBarImageColor3 = red,
-    CanvasSize = UDim2.fromOffset(0, 650),
+    CanvasSize = UDim2.fromOffset(0, 700),
     AutomaticCanvasSize = Enum.AutomaticSize.None,
     ScrollingDirection = Enum.ScrollingDirection.Y,
     Active = true,
 }, panel)
+
+
+make("UICorner", {CornerRadius = UDim.new(0, 9)}, scrollBody)
+make("UIStroke", {Color = Color3.fromRGB(74, 48, 33), Thickness = 1, Transparency = 0.25}, scrollBody)
+
+-- Consistent premium hover feedback for buttons and a cleaner input finish.
+local TweenService = game:GetService("TweenService")
+for _, item in ipairs(panel:GetDescendants()) do
+    if item:IsA("TextButton") then
+        if not item:FindFirstChildOfClass("UICorner") then
+            make("UICorner", {CornerRadius = UDim.new(0, 7)}, item)
+        end
+        local baseColor = item.BackgroundColor3
+        item.AutoButtonColor = false
+        item.MouseEnter:Connect(function()
+            TweenService:Create(item, TweenInfo.new(0.12), {
+                BackgroundColor3 = Color3.fromRGB(190, 91, 34)
+            }):Play()
+        end)
+        item.MouseLeave:Connect(function()
+            TweenService:Create(item, TweenInfo.new(0.16), {
+                BackgroundColor3 = baseColor
+            }):Play()
+        end)
+    elseif item:IsA("TextBox") then
+        if not item:FindFirstChildOfClass("UICorner") then
+            make("UICorner", {CornerRadius = UDim.new(0, 7)}, item)
+        end
+        make("UIStroke", {Color = Color3.fromRGB(76, 77, 86), Thickness = 1, Transparency = 0.55}, item)
+    end
+end
+
 
 for _, child in ipairs(panel:GetChildren()) do
     if child ~= scrollBody
