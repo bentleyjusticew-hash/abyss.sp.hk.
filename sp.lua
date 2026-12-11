@@ -2642,7 +2642,8 @@ for _, control in ipairs({close, toggle}) do
         TweenService:Create(control, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3=original}):Play()
     end)
 end
-scrollBody.CanvasSize = UDim2.fromOffset(1100, 1490)
+-- Give lower dashboard cards enough vertical canvas space to scroll fully into view.
+scrollBody.CanvasSize = UDim2.fromOffset(1100, 2200)
 
 
 -- Final readability pass: keep text crisp and comfortably readable at the chosen window size.
@@ -2729,8 +2730,8 @@ local navDestinations = {
     MOVEMENT = {0, 0},
     FLIGHT = {0, 170},
     VISUALS = {0, 740},
-    PLAYERS = {560, 0},
-    MUSIC = {560, 820},
+    PLAYERS = {0, 0},
+    MUSIC = {0, 522},
 }
 for _, entry in ipairs(navButtons) do
     entry.button.Activated:Connect(function()
@@ -2740,10 +2741,10 @@ for _, entry in ipairs(navButtons) do
     end)
 end
 systemNav.Activated:Connect(function()
-    setGhostNavigation(systemNav, systemMarker, 560, 1010)
+    setGhostNavigation(systemNav, systemMarker, 0, 1010)
 end)
 themeNav.Activated:Connect(function()
-    setGhostNavigation(themeNav, themeMarker, 560, 1240)
+    setGhostNavigation(themeNav, themeMarker, 0, 1240)
 end)
 
 
