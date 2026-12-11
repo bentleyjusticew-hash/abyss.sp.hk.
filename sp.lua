@@ -1531,7 +1531,7 @@ make("TextLabel", {
 }, clientEnhancements)
 
 local enhancements = {
-    sprint = false,
+    sprint = true,
     limbMotion = true,
     cameraEffects = true,
     stamina = 100,
@@ -1590,10 +1590,11 @@ local staminaLabel = make("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
 }, clientEnhancements)
 
-enhancementButton("sprint", "SPRINT  [SHIFT]", 16, 64, 230, function()
+enhancementButton("sprint", "SPRINT  [RSHIFT]", 16, 64, 230, function()
     enhancements.sprint = not enhancements.sprint
-    setEnhancementButton("sprint", "SPRINT  [SHIFT]", enhancements.sprint)
+    setEnhancementButton("sprint", "SPRINT  [RSHIFT]", enhancements.sprint)
 end)
+setEnhancementButton("sprint", "SPRINT  [RSHIFT]", true)
 enhancementButton("limbs", "PROCEDURAL LIMB MOTION", 264, 64, 230, function()
     enhancements.limbMotion = not enhancements.limbMotion
     setEnhancementButton("limbs", "PROCEDURAL LIMB MOTION", enhancements.limbMotion)
@@ -1653,15 +1654,15 @@ fovUp.Activated:Connect(function()
     applyFov()
 end)
 
-local shiftHeld = false
+local rightShiftHeld = false
 UserInputService.InputBegan:Connect(function(input, processed)
-    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-        shiftHeld = true
+    if input.KeyCode == Enum.KeyCode.RightShift and not processed then
+        rightShiftHeld = true
     end
 end)
 UserInputService.InputEnded:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-        shiftHeld = false
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        rightShiftHeld = false
     end
 end)
 
@@ -1714,7 +1715,7 @@ RunService.PreSimulation:Connect(function(dt)
     local move = humanoid.MoveDirection
     local moveAmount = math.clamp(move.Magnitude, 0, 1)
     local moving = moveAmount > 0.08
-    local wantsSprint = enhancements.sprint and (shiftHeld or UserInputService.TouchEnabled)
+    local wantsSprint = enhancements.sprint and (rightShiftHeld or UserInputService.TouchEnabled)
     local sprinting = wantsSprint and moving and humanoid.Health > 0 and not flying
     local baseSpeed = tonumber(speedBox.Text) or DEFAULT_SPEED
 
@@ -1726,8 +1727,6 @@ RunService.PreSimulation:Connect(function(dt)
         humanoid.WalkSpeed = baseSpeed
     end
     if enhancements.stamina <= 0 then
-        enhancements.sprint = false
-        setEnhancementButton("sprint", "SPRINT  [SHIFT]", false)
     end
     staminaFill.Size = UDim2.new(enhancements.stamina / 100, 0, 1, 0)
     staminaLabel.Text = "STAMINA  " .. tostring(math.floor(enhancements.stamina + 0.5)) .. "%"
