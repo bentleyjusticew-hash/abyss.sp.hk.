@@ -40,8 +40,8 @@ end
 local red = Color3.fromRGB(210, 35, 45)
 local panel = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(300, 370),
-    Position = UDim2.new(0.5, -150, 0.5, -185),
+    Size = UDim2.fromOffset(390, 440),
+    Position = UDim2.new(0.5, -195, 0.5, -220),
     BackgroundColor3 = Color3.fromRGB(15, 15, 18),
     BorderSizePixel = 0,
     Visible = false,
@@ -146,7 +146,7 @@ local jumpBox = addControl("JUMP POWER", 132, DEFAULT_JUMP, MIN_JUMP, MAX_JUMP, 
 end)
 
 local reset = make("TextButton", {
-    Position = UDim2.fromOffset(16, 326),
+    Position = UDim2.fromOffset(16, 390),
     Size = UDim2.new(1, -32, 0, 32),
     BackgroundColor3 = Color3.fromRGB(115, 25, 32),
     Text = "RESET DEFAULTS",
@@ -282,7 +282,7 @@ local flySpeedLabel = make("TextLabel", {
 
 local flySlower = make("TextButton", {
     Position = UDim2.fromOffset(16, 329),
-    Size = UDim2.fromOffset(125, 27),
+    Size = UDim2.fromOffset(170, 27),
     BackgroundColor3 = Color3.fromRGB(35, 35, 39),
     Text = "- SLOWER",
     TextColor3 = Color3.new(1, 1, 1),
@@ -293,8 +293,8 @@ local flySlower = make("TextButton", {
 make("UICorner", {CornerRadius = UDim.new(0, 5)}, flySlower)
 
 local flyFaster = make("TextButton", {
-    Position = UDim2.new(1, -141, 0, 329),
-    Size = UDim2.fromOffset(125, 27),
+    Position = UDim2.new(1, -186, 0, 329),
+    Size = UDim2.fromOffset(170, 27),
     BackgroundColor3 = Color3.fromRGB(35, 35, 39),
     Text = "+ FASTER",
     TextColor3 = Color3.new(1, 1, 1),
