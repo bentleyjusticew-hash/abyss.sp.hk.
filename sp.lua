@@ -2825,12 +2825,10 @@ setOpen = function(open)
             {Scale = ghostBaseScale * 0.96})
         ghostOpenTween:Play()
         task.delay(0.14, function()
-            if ghostOpenToken == token and not panel.Visible == false then
+            if ghostOpenToken == token then
                 panel.Visible = false
-            elseif ghostOpenToken == token then
-                panel.Visible = false
+                panelScale.Scale = ghostBaseScale
             end
-            panelScale.Scale = ghostBaseScale
         end)
     end
 end
