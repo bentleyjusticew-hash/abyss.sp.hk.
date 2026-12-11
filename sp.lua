@@ -404,6 +404,12 @@ local flyMotors = {}
 local flyRenderConnection
 local flyHeld = {W=false, A=false, S=false, D=false}
 local flyLean = 0
+local flyCurrentVelocity = Vector3.zero
+local flyBoosting = false
+local flyTrail
+local flyTrailAttachments = {}
+local lastBoomTime = 0
+local normalFov = 70
 
 local flyTitle = make("TextLabel", {
     BackgroundTransparency = 1,
@@ -481,22 +487,22 @@ local function applyThraggPose()
     local sway = math.sin(os.clock() * 2.5) * math.rad(1.2)
 
     if flyRig == "R6" then
-        -- Sweep upper arms behind the torso and angle them inward.
+        -- Arms hang low and sweep slightly behind the torso.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-52) + sway, math.rad(-20), math.rad(12)))
+            CFrame.Angles(math.rad(-22) + sway, math.rad(-10), math.rad(7)))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-52) - sway, math.rad(20), math.rad(-12)))
+            CFrame.Angles(math.rad(-22) - sway, math.rad(10), math.rad(-7)))
         poseJoint("Right Hip", CFrame.Angles(math.rad(-4), 0, math.rad(2)))
         poseJoint("Left Hip", CFrame.Angles(math.rad(-4), 0, math.rad(-2)))
         poseJoint("Neck", CFrame.Angles(math.rad(-8), 0, 0))
     else
-        -- R15 shoulders sweep back/in; elbows fold to bring forearms together.
+        -- Keep upper arms low and fold forearms back close to the body.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-50) + sway, math.rad(-18), math.rad(11)))
+            CFrame.Angles(math.rad(-20) + sway, math.rad(-9), math.rad(6)))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-50) - sway, math.rad(18), math.rad(-11)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-68), 0, math.rad(-5)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-68), 0, math.rad(5)))
+            CFrame.Angles(math.rad(-20) - sway, math.rad(9), math.rad(-6)))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-42), 0, math.rad(-3)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-42), 0, math.rad(3)))
         poseJoint("RightWrist", CFrame.Angles(math.rad(12), 0, math.rad(-6)))
         poseJoint("LeftWrist", CFrame.Angles(math.rad(12), 0, math.rad(6)))
         poseJoint("RightHip", CFrame.Angles(math.rad(-3), 0, math.rad(2)))
@@ -511,8 +517,77 @@ local function resetThraggPose()
     end
 end
 
+local function makeSonicBoom()
+    if not flyRoot or not flyRoot.Parent then return end
+    local now = os.clock()
+    if now - lastBoomTime < 0.65 then return end
+    lastBoomTime = now
+    -- Cosmetic expanding shockwave ring; no damage or effect on other players.
+    local ring = Instance.new("Part")
+    ring.Name = "AbyssSonicBoom"
+    ring.Shape = Enum.PartType.Cylinder
+    ring.Material = Enum.Material.Neon
+    ring.Color = Color3.fromRGB(255, 177, 105)
+    ring.Transparency = 0.18
+    ring.Anchored = true
+    ring.CanCollide = false
+    ring.CanTouch = false
+    ring.CanQuery = false
+    ring.Size = Vector3.new(0.25, 2.5, 2.5)
+    ring.CFrame = CFrame.new(flyRoot.Position) * CFrame.Angles(0, 0, math.rad(90))
+    ring.Parent = workspace
+    local light = Instance.new("PointLight")
+    light.Color = ring.Color
+    light.Brightness = 3
+    light.Range = 12
+    light.Parent = ring
+    game:GetService("TweenService"):Create(ring,
+        TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        {Size = Vector3.new(0.12, 24, 24), Transparency = 1}):Play()
+    game:GetService("Debris"):AddItem(ring, 0.5)
+end
+
+local function setFlyTrail(enabled)
+    if enabled then
+        if flyTrail or not flyRoot then return end
+        local a0 = Instance.new("Attachment")
+        a0.Name = "AbyssTrailTop"
+        a0.Position = Vector3.new(0, 0.7, 0.5)
+        a0.Parent = flyRoot
+        local a1 = Instance.new("Attachment")
+        a1.Name = "AbyssTrailBottom"
+        a1.Position = Vector3.new(0, -0.7, 0.5)
+        a1.Parent = flyRoot
+        local trail = Instance.new("Trail")
+        trail.Name = "AbyssFlightTrail"
+        trail.Attachment0 = a0
+        trail.Attachment1 = a1
+        trail.Lifetime = 0.22
+        trail.MinLength = 0.08
+        trail.LightEmission = 1
+        trail.Color = ColorSequence.new(Color3.fromRGB(255, 190, 125), Color3.fromRGB(255, 105, 35))
+        trail.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.12),
+            NumberSequenceKeypoint.new(1, 1)
+        })
+        trail.Parent = flyRoot
+        flyTrail = trail
+        flyTrailAttachments = {a0, a1}
+    else
+        if flyTrail then flyTrail:Destroy(); flyTrail = nil end
+        for _, attachment in ipairs(flyTrailAttachments) do
+            if attachment and attachment.Parent then attachment:Destroy() end
+        end
+        table.clear(flyTrailAttachments)
+    end
+end
+
 local function stopThraggFly()
     flying = false
+    flyBoosting = false
+    flyCurrentVelocity = Vector3.zero
+    setFlyTrail(false)
+    if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = normalFov end
     flyToggle.Text = "ENABLE THRAGG FLY  [F]"
     flyToggle.BackgroundColor3 = Color3.fromRGB(178, 83, 25)
     if flyRenderConnection then flyRenderConnection:Disconnect(); flyRenderConnection = nil end
@@ -532,6 +607,9 @@ local function startThraggFly()
     if not flyCharacter or not flyHumanoid or not flyRoot or flyHumanoid.Health <= 0 then return end
     stopThraggFly()
     flying = true
+    flyCurrentVelocity = Vector3.zero
+    normalFov = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
+    setFlyTrail(true)
     flyToggle.Text = "DISABLE THRAGG FLY  [F]"
     flyToggle.BackgroundColor3 = Color3.fromRGB(190, 103, 32)
     flyHumanoid.AutoRotate = false
@@ -573,15 +651,26 @@ local function startThraggFly()
 
         local vertical = (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)
             - (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
-        flyVelocity.VectorVelocity = direction * flySpeed + Vector3.new(0, vertical * flySpeed, 0)
+        local boostHeld = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+            or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+        if boostHeld and not flyBoosting then makeSonicBoom() end
+        flyBoosting = boostHeld
+        local maxSpeed = flySpeed * (boostHeld and 2.35 or 1)
+        local desiredVelocity = direction * maxSpeed + Vector3.new(0, vertical * maxSpeed, 0)
+        local acceleration = boostHeld and 5.5 or 3.5
+        flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity,
+            math.clamp(deltaTime * acceleration, 0, 1))
+        flyVelocity.VectorVelocity = flyCurrentVelocity
+        local targetFov = normalFov + (boostHeld and 18 or 0)
+        camera.FieldOfView += (targetFov - camera.FieldOfView) * math.clamp(deltaTime * 5, 0, 1)
 
         local look = camera.CFrame.LookVector
         local flatLook = Vector3.new(look.X, math.max(-0.25, look.Y), look.Z)
         if flatLook.Magnitude > 0.01 then
             -- Ease into a forward "locked-in" lean while W is held, then level out.
             local targetLean = (flyHeld.W and 1 or 0) - (flyHeld.S and 1 or 0)
-            local desiredLean = targetLean > 0 and math.rad(-48)
-                or (targetLean < 0 and math.rad(14) or 0)
+            local desiredLean = targetLean > 0 and math.rad(-58)
+                or (targetLean < 0 and math.rad(18) or 0)
             local blend = math.clamp(deltaTime * 8, 0, 1)
             flyLean += (desiredLean - flyLean) * blend
 
