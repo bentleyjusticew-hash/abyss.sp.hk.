@@ -946,7 +946,7 @@ for _, child in ipairs(panel:GetChildren()) do
         and not child:IsA("UIGradient")
         and not child:IsA("UIScale") then
         local p = child.Position
-        child.Position = UDim2.new(p.X.Scale, p.X.Offset + 180, p.Y.Scale, p.Y.Offset - 55)
+        child.Position = UDim2.new(p.X.Scale, p.X.Offset + 180, p.Y.Scale, p.Y.Offset - 49)
         child.Parent = scrollBody
     end
 end
@@ -1254,13 +1254,14 @@ local function addNavButton(label, sublabel, y, canvasX, canvasY)
         TextSize = 8,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, button)
-    navButtons[#navButtons + 1] = {button = button, marker = marker, label = label}
+    local entry = {button = button, marker = marker, label = label}
+    navButtons[#navButtons + 1] = entry
     button.Activated:Connect(function()
         if activeNav then
             activeNav.button.BackgroundTransparency = 1
             activeNav.marker.BackgroundTransparency = 1
         end
-        activeNav = navButtons[#navButtons]
+        activeNav = entry
         button.BackgroundColor3 = Color3.fromRGB(43, 10, 18)
         button.BackgroundTransparency = 0
         marker.BackgroundTransparency = 0
