@@ -4468,15 +4468,238 @@ do
         end
     end)
 
+
+    -- GHOST FIELD KIT // 20 extra local-only quality-of-life features.
+    local fieldHud = make("TextLabel", {
+        Name = "GhostFieldHUD", AnchorPoint = Vector2.new(0, 0),
+        Position = UDim2.new(0, 18, 0, 116), Size = UDim2.fromOffset(250, 24),
+        BackgroundColor3 = Color3.fromRGB(13, 17, 23), BackgroundTransparency = 0.14,
+        BorderSizePixel = 0, Text = "", TextColor3 = Color3.fromRGB(235, 241, 249),
+        Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
+        Visible = false, ZIndex = 20,
+    }, gui)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, fieldHud)
+    make("UIStroke", {Color = Color3.fromRGB(137, 153, 174), Transparency = 0.4}, fieldHud)
+    local fieldFlags = {clock = false, compass = false, speed = false, altitude = false}
+    local fieldHudConnection = RunService.RenderStepped:Connect(function()
+        if not (fieldFlags.clock or fieldFlags.compass or fieldFlags.speed or fieldFlags.altitude) then
+            fieldHud.Visible = false
+            return
+        end
+        local parts = {}
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local camera = workspace.CurrentCamera
+        if fieldFlags.clock then table.insert(parts, os.date("%H:%M:%S")) end
+        if fieldFlags.compass and camera then
+            local look = camera.CFrame.LookVector
+            local heading = (math.deg(math.atan2(-look.X, -look.Z)) + 360) % 360
+            local directions = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
+            local index = math.floor((heading + 22.5) / 45) % 8 + 1
+            table.insert(parts, string.format("%s %03d°", directions[index], heading))
+        end
+        if root and fieldFlags.speed then
+            table.insert(parts, string.format("%.1f studs/s", root.AssemblyLinearVelocity.Magnitude))
+        end
+        if root and fieldFlags.altitude then
+            table.insert(parts, string.format("Y %.1f", root.Position.Y))
+        end
+        fieldHud.Text = "  " .. table.concat(parts, "   |   ")
+        fieldHud.Size = UDim2.fromOffset(math.clamp(30 + #fieldHud.Text * 7, 190, 520), 24)
+        fieldHud.Visible = #parts > 0
+    end)
+
+    local fieldHudCard = makeCard("GhostFieldHUDCard", "FIELD HUD  •  4 FEATURES", 3710, 132)
+    local function fieldHudButton(label, key, x)
+        local button = studioButton(fieldHudCard, label, x, 62, 112)
+        button.Activated:Connect(function()
+            fieldFlags[key] = not fieldFlags[key]
+            button.Text = label .. (fieldFlags[key] and "  ON" or "  OFF")
+        end)
+    end
+    fieldHudButton("CLOCK", "clock", 16)
+    fieldHudButton("COMPASS", "compass", 137)
+    fieldHudButton("SPEED", "speed", 258)
+    fieldHudButton("ALTITUDE", "altitude", 379)
+
+    local zoomCard = makeCard("GhostZoomCard", "CAMERA DISTANCE  •  4 FEATURES", 3850, 132)
+    local zoomStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
+        Text = "CAMERA DISTANCE PRESETS", TextColor3 = Color3.fromRGB(187, 199, 214),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, zoomCard)
+    local function setZoom(value, label)
+        player.CameraMode = Enum.CameraMode.Classic
+        player.CameraMinZoomDistance = 0.5
+        player.CameraMaxZoomDistance = value
+        zoomStatus.Text = "MAX CAMERA DISTANCE: " .. label
+    end
+    studioButton(zoomCard, "CLOSE  12", 16, 62, 112).Activated:Connect(function() setZoom(12, "12") end)
+    studioButton(zoomCard, "MEDIUM  24", 137, 62, 112).Activated:Connect(function() setZoom(24, "24") end)
+    studioButton(zoomCard, "FAR  40", 258, 62, 112).Activated:Connect(function() setZoom(40, "40") end)
+    studioButton(zoomCard, "DEFAULT", 379, 62, 115).Activated:Connect(function()
+        player.CameraMinZoomDistance = 0.5
+        player.CameraMaxZoomDistance = 128
+        zoomStatus.Text = "CAMERA DISTANCE RESTORED"
+    end)
+
+    local soundCard = makeCard("GhostSoundCard", "LOCAL AUDIO  •  2 FEATURES", 3990, 132)
+    local SoundService = game:GetService("SoundService")
+    local originalMasterVolume = SoundService.Volume
+    local audioStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
+        Text = "MASTER VOLUME: " .. tostring(math.floor(originalMasterVolume * 100)) .. "%",
+        TextColor3 = Color3.fromRGB(187, 199, 214), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, soundCard)
+    studioButton(soundCard, "MUTE LOCAL AUDIO", 16, 62, 230).Activated:Connect(function()
+        SoundService.Volume = 0
+        audioStatus.Text = "LOCAL AUDIO MUTED"
+    end)
+    studioButton(soundCard, "RESTORE AUDIO", 258, 62, 236).Activated:Connect(function()
+        SoundService.Volume = originalMasterVolume
+        audioStatus.Text = "MASTER VOLUME RESTORED"
+    end)
+
+    local visualCard = makeCard("GhostVisualCard", "VISUAL TUNING  •  4 FEATURES", 4130, 132)
+    local originalBrightness = Lighting.Brightness
+    local originalAmbient = Lighting.Ambient
+    local originalOutdoorAmbient = Lighting.OutdoorAmbient
+    local colorGrade = Instance.new("ColorCorrectionEffect")
+    colorGrade.Name = "GhostFieldColorGrade"
+    colorGrade.Brightness = 0.02
+    colorGrade.Contrast = 0.12
+    colorGrade.Saturation = 0.18
+    colorGrade.Enabled = false
+    colorGrade.Parent = Lighting
+    local fieldBloom = Instance.new("BloomEffect")
+    fieldBloom.Name = "GhostFieldBloom"
+    fieldBloom.Intensity = 0.35
+    fieldBloom.Size = 24
+    fieldBloom.Threshold = 1.1
+    fieldBloom.Enabled = false
+    fieldBloom.Parent = Lighting
+    local fieldRays = Instance.new("SunRaysEffect")
+    fieldRays.Name = "GhostFieldSunRays"
+    fieldRays.Intensity = 0.08
+    fieldRays.Spread = 0.7
+    fieldRays.Enabled = false
+    fieldRays.Parent = Lighting
+    local fieldAtmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+    local originalAtmosphereEnabled = fieldAtmosphere and fieldAtmosphere.Parent == Lighting
+    local atmosphereHidden = false
+    studioButton(visualCard, "BRIGHTEN", 16, 62, 112).Activated:Connect(function()
+        Lighting.Brightness = 3
+        Lighting.Ambient = Color3.fromRGB(145, 145, 155)
+        Lighting.OutdoorAmbient = Color3.fromRGB(175, 175, 185)
+    end)
+    studioButton(visualCard, "COLOR POP", 137, 62, 112).Activated:Connect(function()
+        colorGrade.Enabled = not colorGrade.Enabled
+    end)
+    studioButton(visualCard, "BLOOM", 258, 62, 112).Activated:Connect(function()
+        fieldBloom.Enabled = not fieldBloom.Enabled
+    end)
+    studioButton(visualCard, "SUN RAYS", 379, 62, 115).Activated:Connect(function()
+        fieldRays.Enabled = not fieldRays.Enabled
+    end)
+
+    local worldCard = makeCard("GhostWorldCard", "WORLD & CHARACTER VISIBILITY  •  4 FEATURES", 4270, 132)
+    local visibilityCache = {}
+    local particleCache = {}
+    local function setAccessoryVisibility(hidden)
+        local character = player.Character
+        if not character then return end
+        for _, item in ipairs(character:GetDescendants()) do
+            if item:IsA("Accessory") then
+                for _, part in ipairs(item:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        if hidden then
+                            if visibilityCache[part] == nil then visibilityCache[part] = part.LocalTransparencyModifier end
+                            part.LocalTransparencyModifier = 1
+                        elseif visibilityCache[part] ~= nil then
+                            part.LocalTransparencyModifier = visibilityCache[part]
+                            visibilityCache[part] = nil
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local function setParticleVisibility(hidden)
+        for _, item in ipairs(workspace:GetDescendants()) do
+            if item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") then
+                if hidden then
+                    if particleCache[item] == nil then particleCache[item] = item.Enabled end
+                    item.Enabled = false
+                elseif particleCache[item] ~= nil then
+                    item.Enabled = particleCache[item]
+                    particleCache[item] = nil
+                end
+            end
+        end
+    end
+    studioButton(worldCard, "HIDE ATMOSPHERE", 16, 62, 112).Activated:Connect(function()
+        if fieldAtmosphere and fieldAtmosphere.Parent then
+            atmosphereHidden = not atmosphereHidden
+            fieldAtmosphere.Parent = atmosphereHidden and nil or Lighting
+        end
+    end)
+    studioButton(worldCard, "RESTORE LIGHTING", 137, 62, 112).Activated:Connect(function()
+        Lighting.Brightness = originalBrightness
+        Lighting.Ambient = originalAmbient
+        Lighting.OutdoorAmbient = originalOutdoorAmbient
+        if fieldAtmosphere and not fieldAtmosphere.Parent then fieldAtmosphere.Parent = Lighting end
+        atmosphereHidden = false
+        colorGrade.Enabled = false
+        fieldBloom.Enabled = false
+        fieldRays.Enabled = false
+    end)
+    studioButton(worldCard, "HIDE ACCESSORIES", 258, 62, 112).Activated:Connect(function()
+        setAccessoryVisibility(true)
+    end)
+    studioButton(worldCard, "RESTORE VISUALS", 379, 62, 115).Activated:Connect(function()
+        setAccessoryVisibility(false)
+        setParticleVisibility(false)
+    end)
+
+    -- Two additional particle controls complete the 20-feature set alongside the HUD,
+    -- zoom, audio, visual and world actions above.
+    local particleCard = makeCard("GhostParticleCard", "EFFECT VISIBILITY  •  2 FEATURES", 4410, 132)
+    studioButton(particleCard, "HIDE PARTICLES", 16, 62, 230).Activated:Connect(function()
+        setParticleVisibility(true)
+    end)
+    studioButton(particleCard, "RESTORE PARTICLES", 258, 62, 236).Activated:Connect(function()
+        setParticleVisibility(false)
+    end)
+
     gui.Destroying:Connect(function()
         if coordsConnection then coordsConnection:Disconnect() end
+        if fieldHudConnection then fieldHudConnection:Disconnect() end
+        if colorGrade then colorGrade:Destroy() end
+        if fieldBloom then fieldBloom:Destroy() end
+        if fieldRays then fieldRays:Destroy() end
+        SoundService.Volume = originalMasterVolume
+        Lighting.Brightness = originalBrightness
+        Lighting.Ambient = originalAmbient
+        Lighting.OutdoorAmbient = originalOutdoorAmbient
+        if fieldAtmosphere and not fieldAtmosphere.Parent then fieldAtmosphere.Parent = Lighting end
+        for part, value in pairs(visibilityCache) do
+            if part and part.Parent then part.LocalTransparencyModifier = value end
+        end
+        for item, value in pairs(particleCache) do
+            if item and item.Parent then item.Enabled = value end
+        end
+        player.CameraMinZoomDistance = 0.5
+        player.CameraMaxZoomDistance = 128
         if shaderFolder and shaderFolder.Parent then shaderFolder:Destroy() end
         for property, value in pairs(extraFogOriginal) do
             pcall(function() Lighting[property] = value end)
         end
     end)
 
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 3710)
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 4560)
 end
 
 -- GHOST GLOBAL UI POLISH // consistent styling, responsive feedback, and safe tween handling.
