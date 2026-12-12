@@ -56,7 +56,7 @@ local panel = make("Frame", {
     Position = UDim2.new(0.5, -560, 0.5, -350),
     BackgroundColor3 = Color3.fromRGB(5, 5, 7),
     BorderSizePixel = 0,
-    Visible = false,
+    Visible = true,
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 make("UIStroke", {Color = red, Thickness = 1.6, Transparency = 0.08}, panel)
@@ -263,9 +263,13 @@ make("UICorner", {CornerRadius = UDim.new(0, 6)}, toggleTip)
 make("UIStroke", {Color = Color3.fromRGB(90, 20, 30), Thickness = 1}, toggleTip)
 
 local function setOpen(open)
+    gui.Enabled = true
     panel.Visible = open
     toggleTip.Visible = not open
 end
+
+-- Open the full interface on startup; the floating ◈ button can hide/show it later.
+setOpen(true)
 
 toggle.Activated:Connect(function()
     setOpen(not panel.Visible)
