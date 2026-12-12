@@ -54,7 +54,7 @@ local panel = make("Frame", {
     Position = UDim2.new(0.5, -560, 0.5, -350),
     BackgroundColor3 = Color3.fromRGB(5, 5, 7),
     BorderSizePixel = 0,
-    Visible = false,
+    Visible = true, -- Show the dashboard immediately on startup.
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 make("UIStroke", {Color = red, Thickness = 1.6, Transparency = 0.08}, panel)
@@ -258,6 +258,7 @@ local toggleTip = make("TextLabel", {
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 6)}, toggleTip)
 make("UIStroke", {Color = Color3.fromRGB(90, 20, 30), Thickness = 1}, toggleTip)
+toggleTip.Visible = false -- Avoid the launcher hint covering the opened dashboard.
 
 local function setOpen(open)
     panel.Visible = open
@@ -2906,6 +2907,10 @@ end
 
 -- Recompute the opening scale if the script's initial responsive setup changed it.
 ghostBaseScale = panelScale.Scale
+-- Keep the dashboard open on first launch; users can close it normally.
+panel.Visible = true
+toggleTip.Visible = false
+panelScale.Scale = ghostBaseScale
 
 -- Final polish: premium monochrome Ghost styling with a restrained silver accent.
 panel.BackgroundColor3 = Color3.fromRGB(9, 11, 15)
