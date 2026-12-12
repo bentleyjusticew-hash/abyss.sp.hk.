@@ -4310,18 +4310,37 @@ do
     scrollBody.CanvasSize = UDim2.fromOffset(1100, 3090)
 end
 
--- GHOST GLOBAL UI POLISH // visual-only pass; does not alter feature behavior.
+-- GHOST GLOBAL UI POLISH // consistent styling, responsive feedback, and safe tween handling.
 do
     local TweenService = game:GetService("TweenService")
     local idleStroke = Color3.fromRGB(82, 91, 104)
     local hoverStroke = Color3.fromRGB(205, 216, 230)
+    local pressStroke = Color3.fromRGB(235, 241, 250)
     local idleText = Color3.fromRGB(238, 241, 246)
+    local activeTweens = setmetatable({}, {__mode = "k"})
+
+    local function playTween(object, info, properties)
+        local previous = activeTweens[object]
+        if previous then
+            previous:Cancel()
+        end
+        local tween = TweenService:Create(object, info, properties)
+        activeTweens[object] = tween
+        tween:Play()
+        return tween
+    end
 
     local function polishButton(button)
-        if not button:IsA("TextButton") then return end
+        if not button:IsA("TextButton") and not button:IsA("ImageButton") then return end
+        if button:GetAttribute("GhostPolished") then return end
+        button:SetAttribute("GhostPolished", true)
         button.AutoButtonColor = false
-        button.TextColor3 = idleText
-        button.TextWrapped = true
+
+        if button:IsA("TextButton") then
+            button.TextColor3 = idleText
+            button.TextWrapped = true
+            button.TextTruncate = Enum.TextTruncate.AtEnd
+        end
 
         if not button:FindFirstChildOfClass("UICorner") then
             make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
@@ -4337,46 +4356,90 @@ do
             }, button)
         end
 
+        local pressScale = button:FindFirstChild("GhostPressScale")
+        if not pressScale then
+            pressScale = make("UIScale", {Name = "GhostPressScale", Scale = 1}, button)
+        end
+
         local baseColor = button.BackgroundColor3
         local hovering = false
-        button.MouseEnter:Connect(function()
-            hovering = true
-            TweenService:Create(button, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                BackgroundColor3 = baseColor:Lerp(Color3.fromRGB(185, 195, 208), 0.13)
-            }):Play()
-            TweenService:Create(stroke, TweenInfo.new(0.13), {
-                Color = hoverStroke,
-                Transparency = 0.08,
-                Thickness = 1.35,
-            }):Play()
-        end)
+        local pressed = false
+
+        local function setHover(enabled)
+            hovering = enabled
+            if pressed then return end
+            playTween(button, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                BackgroundColor3 = enabled and baseColor:Lerp(Color3.fromRGB(185, 195, 208), 0.13) or baseColor
+            })
+            playTween(stroke, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Color = enabled and hoverStroke or idleStroke,
+                Transparency = enabled and 0.08 or 0.48,
+                Thickness = enabled and 1.35 or 1,
+            })
+        end
+
+        local function setPressed(enabled)
+            pressed = enabled
+            playTween(pressScale, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Scale = enabled and 0.965 or 1
+            })
+            if enabled then
+                playTween(stroke, TweenInfo.new(0.09), {
+                    Color = pressStroke,
+                    Transparency = 0,
+                    Thickness = 1.6,
+                })
+            else
+                setHover(hovering)
+            end
+        end
+
+        button.MouseEnter:Connect(function() setHover(true) end)
         button.MouseLeave:Connect(function()
-            hovering = false
-            TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-                BackgroundColor3 = baseColor
-            }):Play()
-            TweenService:Create(stroke, TweenInfo.new(0.16), {
-                Color = idleStroke,
-                Transparency = 0.48,
-                Thickness = 1,
-            }):Play()
+            setPressed(false)
+            setHover(false)
         end)
-        button.AncestryChanged:Connect(function(_, parent)
-            if not parent and hovering then
-                hovering = false
+        button.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                setPressed(true)
+            end
+        end)
+        button.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1
+                or input.UserInputType == Enum.UserInputType.Touch then
+                setPressed(false)
             end
         end)
     end
 
+    local function polishCard(item)
+        if not item:IsA("Frame") or not string.find(item.Name, "Card") then return end
+        if item:GetAttribute("GhostCardPolished") then return end
+        item:SetAttribute("GhostCardPolished", true)
+        if not item:FindFirstChildOfClass("UICorner") then
+            make("UICorner", {CornerRadius = UDim.new(0, 9)}, item)
+        end
+        if not item:FindFirstChild("GhostCardStroke") then
+            make("UIStroke", {
+                Name = "GhostCardStroke",
+                Color = Color3.fromRGB(91, 101, 116),
+                Thickness = 1,
+                Transparency = 0.72,
+            }, item)
+        end
+    end
+
     for _, item in ipairs(gui:GetDescendants()) do
         polishButton(item)
+        polishCard(item)
     end
 
     gui.DescendantAdded:Connect(function(item)
-        if item:IsA("TextButton") then
-            task.defer(function()
-                if item.Parent then polishButton(item) end
-            end)
-        end
+        task.defer(function()
+            if not item.Parent and item ~= gui then return end
+            polishButton(item)
+            polishCard(item)
+        end)
     end)
 end
