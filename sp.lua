@@ -4678,9 +4678,235 @@ do
         setParticleVisibility(false)
     end)
 
+
+    -- GHOST GAMEPLAY TOOLKIT // session, practice, character and inventory utilities.
+    local timerCard = makeCard("GhostPracticeTimer", "PRACTICE TIMER  •  4 CONTROLS", 4560, 150)
+    local timerLabel = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 22), Font = Enum.Font.Code,
+        Text = "00:00.0   •   READY", TextColor3 = Color3.fromRGB(235, 241, 249),
+        TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+    }, timerCard)
+    local timerRunning, timerStarted, timerElapsed, timerLaps = false, 0, 0, 0
+    local function timerValue()
+        return timerElapsed + (timerRunning and (os.clock() - timerStarted) or 0)
+    end
+    local function formatTimer(value)
+        local minutes = math.floor(value / 60)
+        local seconds = value % 60
+        return string.format("%02d:%04.1f", minutes, seconds)
+    end
+    local timerStart = studioButton(timerCard, "START", 16, 76, 112)
+    local timerPause = studioButton(timerCard, "PAUSE", 137, 76, 112)
+    local timerReset = studioButton(timerCard, "RESET", 258, 76, 112)
+    local timerLap = studioButton(timerCard, "LAP", 379, 76, 115)
+    timerStart.Activated:Connect(function()
+        if not timerRunning then timerStarted = os.clock(); timerRunning = true end
+    end)
+    timerPause.Activated:Connect(function()
+        if timerRunning then timerElapsed = timerValue(); timerRunning = false end
+    end)
+    timerReset.Activated:Connect(function()
+        timerRunning, timerStarted, timerElapsed, timerLaps = false, 0, 0, 0
+        timerLabel.Text = "00:00.0   •   RESET"
+    end)
+    timerLap.Activated:Connect(function()
+        timerLaps += 1
+        timerLabel.Text = formatTimer(timerValue()) .. "   •   LAP " .. timerLaps
+    end)
+    local timerConnection = RunService.RenderStepped:Connect(function()
+        if timerRunning then timerLabel.Text = formatTimer(timerValue()) .. "   •   RUNNING" end
+    end)
+
+    local statsCard = makeCard("GhostPracticeStats", "PERSONAL PRACTICE STATS  •  4 FEATURES", 4720, 150)
+    local statsLabel = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 28), Font = Enum.Font.Code,
+        Text = "JUMPS 0   •   DISTANCE 0   •   PEAK Y --",
+        TextColor3 = Color3.fromRGB(213, 222, 235), TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, statsCard)
+    local jumpCount, distanceTravelled, peakY = 0, 0, nil
+    local previousPosition, statsCharacterConnection = nil, nil
+    local function bindPracticeCharacter(character)
+        if statsCharacterConnection then statsCharacterConnection:Disconnect() end
+        local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
+        if humanoid then
+            statsCharacterConnection = humanoid.StateChanged:Connect(function(_, newState)
+                if newState == Enum.HumanoidStateType.Jumping then jumpCount += 1 end
+            end)
+        end
+        local root = character:FindFirstChild("HumanoidRootPart")
+        previousPosition = root and root.Position or nil
+    end
+    if player.Character then bindPracticeCharacter(player.Character) end
+    local characterAddedConnection = player.CharacterAdded:Connect(bindPracticeCharacter)
+    local statsConnection = RunService.Heartbeat:Connect(function()
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root then
+            if previousPosition then
+                local delta = root.Position - previousPosition
+                distanceTravelled += Vector3.new(delta.X, 0, delta.Z).Magnitude
+            end
+            previousPosition = root.Position
+            peakY = peakY and math.max(peakY, root.Position.Y) or root.Position.Y
+        end
+        statsLabel.Text = string.format("JUMPS %d   •   DISTANCE %.1f   •   PEAK Y %s",
+            jumpCount, distanceTravelled, peakY and string.format("%.1f", peakY) or "--")
+    end)
+    studioButton(statsCard, "RESET JUMP COUNT", 16, 88, 145).Activated:Connect(function() jumpCount = 0 end)
+    studioButton(statsCard, "RESET DISTANCE", 174, 88, 145).Activated:Connect(function()
+        distanceTravelled, previousPosition = 0, nil
+    end)
+    studioButton(statsCard, "RESET PEAK", 332, 88, 162).Activated:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        peakY = root and root.Position.Y or nil
+    end)
+
+    local characterCard = makeCard("GhostCharacterToolkit", "CHARACTER TOOLKIT  •  4 ACTIONS", 4880, 150)
+    local characterStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 26), Font = Enum.Font.Gotham,
+        Text = "STATUS: READY", TextColor3 = Color3.fromRGB(213, 222, 235),
+        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, characterCard)
+    local function getOwnCharacter()
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        return character, humanoid, root
+    end
+    studioButton(characterCard, "TOGGLE SIT", 16, 82, 112).Activated:Connect(function()
+        local _, humanoid = getOwnCharacter()
+        if humanoid then humanoid.Sit = not humanoid.Sit; characterStatus.Text = humanoid.Sit and "STATUS: SITTING" or "STATUS: STANDING" end
+    end)
+    studioButton(characterCard, "CLEAR VELOCITY", 137, 82, 112).Activated:Connect(function()
+        local _, _, root = getOwnCharacter()
+        if root then
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            characterStatus.Text = "STATUS: MOMENTUM CLEARED"
+        end
+    end)
+    studioButton(characterCard, "REFRESH STATE", 258, 82, 112).Activated:Connect(function()
+        local _, humanoid = getOwnCharacter()
+        if humanoid then
+            characterStatus.Text = "STATE: " .. tostring(humanoid:GetState()):gsub("Enum.HumanoidStateType%.", "")
+        else
+            characterStatus.Text = "STATUS: CHARACTER NOT READY"
+        end
+    end)
+    studioButton(characterCard, "HEALTH CHECK", 379, 82, 115).Activated:Connect(function()
+        local _, humanoid = getOwnCharacter()
+        if humanoid then
+            characterStatus.Text = string.format("HEALTH: %.0f / %.0f", humanoid.Health, humanoid.MaxHealth)
+        else
+            characterStatus.Text = "STATUS: CHARACTER NOT READY"
+        end
+    end)
+
+    local inventoryCard = makeCard("GhostInventoryTools", "TOOLBELT MANAGER  •  4 FEATURES", 5040, 150)
+    local inventoryStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 26), Font = Enum.Font.Gotham,
+        Text = "TOOLS: 0   •   EQUIPPED: NONE", TextColor3 = Color3.fromRGB(213, 222, 235),
+        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, inventoryCard)
+    local function getTools()
+        local character = player.Character
+        local backpack = player:FindFirstChildOfClass("Backpack")
+        local result = {}
+        if backpack then
+            for _, item in ipairs(backpack:GetChildren()) do
+                if item:IsA("Tool") then table.insert(result, item) end
+            end
+        end
+        if character then
+            for _, item in ipairs(character:GetChildren()) do
+                if item:IsA("Tool") then table.insert(result, item) end
+            end
+        end
+        table.sort(result, function(a, b) return a.Name:lower() < b.Name:lower() end)
+        return result
+    end
+    local function refreshInventory()
+        local tools = getTools()
+        local character = player.Character
+        local equipped = "NONE"
+        if character then
+            for _, item in ipairs(character:GetChildren()) do
+                if item:IsA("Tool") then equipped = item.Name; break end
+            end
+        end
+        inventoryStatus.Text = "TOOLS: " .. #tools .. "   •   EQUIPPED: " .. equipped
+        return tools
+    end
+    studioButton(inventoryCard, "REFRESH LIST", 16, 82, 112).Activated:Connect(refreshInventory)
+    studioButton(inventoryCard, "EQUIP NEXT", 137, 82, 112).Activated:Connect(function()
+        local tools = getTools()
+        if #tools == 0 then inventoryStatus.Text = "NO TOOLS AVAILABLE"; return end
+        local character = player.Character
+        local currentIndex = 0
+        for i, item in ipairs(tools) do if item.Parent == character then currentIndex = i end end
+        local nextTool = tools[currentIndex % #tools + 1]
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid:EquipTool(nextTool) end
+        refreshInventory()
+    end)
+    studioButton(inventoryCard, "UNEQUIP ALL", 258, 82, 112).Activated:Connect(function()
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid:UnequipTools() end
+        refreshInventory()
+    end)
+    studioButton(inventoryCard, "EQUIP FIRST", 379, 82, 115).Activated:Connect(function()
+        local tools = getTools()
+        local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid and tools[1] then humanoid:EquipTool(tools[1]) end
+        refreshInventory()
+    end)
+
+    local notesCard = makeCard("GhostSessionNotes", "SESSION NOTES  •  4 FEATURES", 5200, 184)
+    local notesBox = make("TextBox", {
+        Position = UDim2.fromOffset(16, 42), Size = UDim2.new(1, -32, 0, 62),
+        BackgroundColor3 = Color3.fromRGB(18, 22, 29), BorderSizePixel = 0,
+        ClearTextOnFocus = false, MultiLine = true, TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+        Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Color3.fromRGB(230, 236, 245),
+        PlaceholderText = "Write a local session note...", Text = "",
+    }, notesCard)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, notesBox)
+    local notesStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 151),
+        Size = UDim2.new(1, -32, 0, 13), Font = Enum.Font.Gotham,
+        Text = "NOTES STAY IN THIS SESSION", TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, notesCard)
+    local savedSessionNote = ""
+    studioButton(notesCard, "SAVE NOTE", 16, 112, 112).Activated:Connect(function()
+        savedSessionNote = notesBox.Text
+        notesStatus.Text = "NOTE SAVED LOCALLY  •  " .. #savedSessionNote .. " CHARACTERS"
+    end)
+    studioButton(notesCard, "LOAD SAVED", 137, 112, 112).Activated:Connect(function()
+        notesBox.Text = savedSessionNote
+        notesStatus.Text = "SAVED NOTE LOADED"
+    end)
+    studioButton(notesCard, "ADD TIME", 258, 112, 112).Activated:Connect(function()
+        notesBox.Text ..= (notesBox.Text == "" and "" or "\\n") .. os.date("[%H:%M:%S] ")
+    end)
+    studioButton(notesCard, "CLEAR NOTE", 379, 112, 115).Activated:Connect(function()
+        notesBox.Text, savedSessionNote = "", ""
+        notesStatus.Text = "SESSION NOTES CLEARED"
+    end)
+
     gui.Destroying:Connect(function()
         if coordsConnection then coordsConnection:Disconnect() end
         if fieldHudConnection then fieldHudConnection:Disconnect() end
+        if timerConnection then timerConnection:Disconnect() end
+        if statsConnection then statsConnection:Disconnect() end
+        if statsCharacterConnection then statsCharacterConnection:Disconnect() end
+        if characterAddedConnection then characterAddedConnection:Disconnect() end
         if colorGrade then colorGrade:Destroy() end
         if fieldBloom then fieldBloom:Destroy() end
         if fieldRays then fieldRays:Destroy() end
@@ -4703,7 +4929,7 @@ do
         end
     end)
 
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 4560)
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 5400)
 end
 
 -- GHOST GLOBAL UI POLISH // consistent styling, responsive feedback, and safe tween handling.
