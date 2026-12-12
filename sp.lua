@@ -8,6 +8,9 @@
     For secure game-wide admin controls, validate requests on the server.
 ]]
 
+-- Catch startup runtime errors and show them on-screen for Studio debugging.
+local __ghostStartupOk, __ghostStartupError = xpcall(function()
+
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -5209,5 +5212,67 @@ do
             polishButton(item)
             polishCard(item)
         end)
+    end)
+end
+end, function(err)
+    local message = tostring(err)
+    local ok, trace = pcall(function()
+        return debug.traceback(message, 2)
+    end)
+    return ok and trace or message
+end)
+
+if not __ghostStartupOk then
+    warn("[GHOST STARTUP ERROR]\n" .. tostring(__ghostStartupError))
+    pcall(function()
+        local PlayersService = game:GetService("Players")
+        local localPlayer = PlayersService.LocalPlayer
+        local guiParent = localPlayer and localPlayer:FindFirstChildOfClass("PlayerGui")
+        if not guiParent then return end
+
+        local errorGui = Instance.new("ScreenGui")
+        errorGui.Name = "GhostStartupError"
+        errorGui.ResetOnSpawn = false
+        errorGui.DisplayOrder = 10000
+        errorGui.Parent = guiParent
+
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.new(0.8, 0, 0, 300)
+        frame.Position = UDim2.new(0.1, 0, 0.5, -150)
+        frame.BackgroundColor3 = Color3.fromRGB(18, 10, 13)
+        frame.BorderSizePixel = 0
+        frame.Parent = errorGui
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 10)
+        corner.Parent = frame
+
+        local title = Instance.new("TextLabel")
+        title.Size = UDim2.new(1, -24, 0, 36)
+        title.Position = UDim2.fromOffset(12, 8)
+        title.BackgroundTransparency = 1
+        title.Font = Enum.Font.GothamBold
+        title.Text = "GHOST STARTUP FAILED — COPY THIS ERROR"
+        title.TextColor3 = Color3.fromRGB(255, 120, 130)
+        title.TextSize = 14
+        title.TextWrapped = true
+        title.Parent = frame
+
+        local details = Instance.new("TextBox")
+        details.Size = UDim2.new(1, -24, 1, -58)
+        details.Position = UDim2.fromOffset(12, 48)
+        details.BackgroundColor3 = Color3.fromRGB(30, 24, 28)
+        details.BorderSizePixel = 0
+        details.ClearTextOnFocus = false
+        details.MultiLine = true
+        details.TextEditable = false
+        details.TextWrapped = true
+        details.TextXAlignment = Enum.TextXAlignment.Left
+        details.TextYAlignment = Enum.TextYAlignment.Top
+        details.Font = Enum.Font.Code
+        details.TextSize = 12
+        details.TextColor3 = Color3.fromRGB(245, 235, 238)
+        details.Text = tostring(__ghostStartupError)
+        details.Parent = frame
     end)
 end
