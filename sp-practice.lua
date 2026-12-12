@@ -12,8 +12,23 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
+-- Fail clearly instead of silently doing nothing when inserted as a server Script.
+if not RunService:IsClient() then
+    warn("[ABYSS] sp-practice.lua must be a LocalScript in StarterPlayerScripts.")
+    return
+end
+
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+if not player then
+    warn("[ABYSS] LocalPlayer is unavailable. Start the experience with Play, not Run.")
+    return
+end
+
+local playerGui = player:WaitForChild("PlayerGui", 20)
+if not playerGui then
+    warn("[ABYSS] PlayerGui did not load within 20 seconds.")
+    return
+end
 
 local DEFAULT_SPEED = 16
 local DEFAULT_JUMP = 50
@@ -36,6 +51,9 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "AbyssPersonalControls"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Enabled = true
 gui.Parent = playerGui
 
 local function make(className, props, parent)
