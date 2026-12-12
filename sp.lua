@@ -4171,14 +4171,14 @@ do
         if humanoid then humanoid.Health = 0 end
     end)
 
-    -- SHADER LAB: lightweight client-side post-processing presets.
-    local shaderCard = makeCard("GhostShaderLab", "SHADER LAB  //  POST-PROCESSING", studioY + 932, 156)
+    -- SHADER LAB: expanded client-side post-processing presets.
+    local shaderCard = makeCard("GhostShaderLab", "SHADER LAB  //  VISUAL PROFILES", studioY + 932, 184)
     make("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(16, 39),
         Size = UDim2.new(1, -32, 0, 14),
         Font = Enum.Font.Gotham,
-        Text = "LOCAL VISUAL FILTERS  •  MAY AFFECT PERFORMANCE",
+        Text = "8 COLOR PROFILES  •  LOCAL POST-FX  •  CINEMATIC EFFECTS MAY LOWER FPS",
         TextColor3 = Color3.fromRGB(153, 164, 179),
         TextSize = 9,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -4194,14 +4194,17 @@ do
     colorGrade.Name = "GhostColorGrade"
     colorGrade.Enabled = false
     colorGrade.Parent = shaderFolder
+
     local bloom = Instance.new("BloomEffect")
     bloom.Name = "GhostBloom"
     bloom.Enabled = false
     bloom.Parent = shaderFolder
+
     local sunRays = Instance.new("SunRaysEffect")
     sunRays.Name = "GhostSunRays"
     sunRays.Enabled = false
     sunRays.Parent = shaderFolder
+
     local depthBlur = Instance.new("DepthOfFieldEffect")
     depthBlur.Name = "GhostDepthOfField"
     depthBlur.Enabled = false
@@ -4209,52 +4212,96 @@ do
 
     local shaderStatus = make("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 137),
+        Position = UDim2.fromOffset(16, 160),
         Size = UDim2.new(1, -32, 0, 14),
         Font = Enum.Font.Gotham,
-        Text = "PRESET: OFF",
+        Text = "PROFILE: OFF  •  LOCAL ONLY",
         TextColor3 = Color3.fromRGB(187, 199, 214),
         TextSize = 9,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, shaderCard)
 
+    local shaderProfiles = {
+        CINEMATIC = {
+            brightness = -0.025, contrast = 0.17, saturation = -0.06,
+            tint = Color3.fromRGB(222, 232, 255),
+            bloom = true, bloomIntensity = 0.28, bloomSize = 22, bloomThreshold = 1.2,
+            rays = true, rayIntensity = 0.075, raySpread = 0.72,
+            dof = true, far = 0.07, near = 0.02, focus = 42, radius = 22,
+        },
+        VIBRANT = {
+            brightness = 0.015, contrast = 0.08, saturation = 0.32,
+            tint = Color3.fromRGB(255, 248, 238),
+            bloom = true, bloomIntensity = 0.16, bloomSize = 16, bloomThreshold = 1.35,
+        },
+        NOIR = {
+            brightness = -0.015, contrast = 0.25, saturation = -1,
+            tint = Color3.fromRGB(222, 228, 240),
+        },
+        DUSK = {
+            brightness = -0.035, contrast = 0.19, saturation = 0.08,
+            tint = Color3.fromRGB(190, 174, 230),
+            bloom = true, bloomIntensity = 0.12, bloomSize = 18, bloomThreshold = 1.4,
+        },
+        ARCTIC = {
+            brightness = 0.015, contrast = 0.12, saturation = -0.04,
+            tint = Color3.fromRGB(190, 225, 255),
+            bloom = true, bloomIntensity = 0.10, bloomSize = 14, bloomThreshold = 1.5,
+        },
+        SUNSET = {
+            brightness = -0.01, contrast = 0.14, saturation = 0.18,
+            tint = Color3.fromRGB(255, 205, 166),
+            bloom = true, bloomIntensity = 0.20, bloomSize = 20, bloomThreshold = 1.25,
+            rays = true, rayIntensity = 0.055, raySpread = 0.8,
+        },
+        DREAM = {
+            brightness = 0.025, contrast = -0.04, saturation = 0.16,
+            tint = Color3.fromRGB(230, 220, 255),
+            bloom = true, bloomIntensity = 0.22, bloomSize = 28, bloomThreshold = 1.1,
+            dof = true, far = 0.045, near = 0.015, focus = 55, radius = 30,
+        },
+    }
+
     local function setShaderPreset(preset)
-        colorGrade.Enabled = preset ~= "OFF"
-        bloom.Enabled = preset == "CINEMATIC" or preset == "VIBRANT"
-        sunRays.Enabled = preset == "CINEMATIC"
-        depthBlur.Enabled = preset == "CINEMATIC"
-        if preset == "CINEMATIC" then
-            colorGrade.Brightness = -0.03
-            colorGrade.Contrast = 0.16
-            colorGrade.Saturation = -0.08
-            colorGrade.TintColor = Color3.fromRGB(222, 231, 255)
-            bloom.Intensity, bloom.Size, bloom.Threshold = 0.28, 24, 1.15
-            sunRays.Intensity, sunRays.Spread = 0.08, 0.75
-            depthBlur.FarIntensity, depthBlur.NearIntensity, depthBlur.FocusDistance, depthBlur.InFocusRadius = 0.08, 0.03, 35, 18
-        elseif preset == "VIBRANT" then
-            colorGrade.Brightness = 0.02
-            colorGrade.Contrast = 0.08
-            colorGrade.Saturation = 0.28
-            colorGrade.TintColor = Color3.fromRGB(255, 248, 238)
-            bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 1.3
-        elseif preset == "NOIR" then
-            colorGrade.Brightness = -0.02
-            colorGrade.Contrast = 0.24
-            colorGrade.Saturation = -1
-            colorGrade.TintColor = Color3.fromRGB(220, 226, 238)
-        else
-            colorGrade.Enabled = false
-            bloom.Enabled = false
-            sunRays.Enabled = false
-            depthBlur.Enabled = false
+        local profile = shaderProfiles[preset]
+        local enabled = profile ~= nil
+        colorGrade.Enabled = enabled
+        bloom.Enabled = enabled and profile.bloom == true
+        sunRays.Enabled = enabled and profile.rays == true
+        depthBlur.Enabled = enabled and profile.dof == true
+
+        if profile then
+            colorGrade.Brightness = profile.brightness
+            colorGrade.Contrast = profile.contrast
+            colorGrade.Saturation = profile.saturation
+            colorGrade.TintColor = profile.tint
+
+            bloom.Intensity = profile.bloomIntensity or 0
+            bloom.Size = profile.bloomSize or 16
+            bloom.Threshold = profile.bloomThreshold or 1.5
+
+            sunRays.Intensity = profile.rayIntensity or 0
+            sunRays.Spread = profile.raySpread or 0.8
+
+            depthBlur.FarIntensity = profile.far or 0
+            depthBlur.NearIntensity = profile.near or 0
+            depthBlur.FocusDistance = profile.focus or 50
+            depthBlur.InFocusRadius = profile.radius or 24
         end
-        shaderStatus.Text = "PRESET: " .. preset .. "  •  LOCAL ONLY"
+
+        shaderStatus.Text = "PROFILE: " .. preset .. "  •  " .. (enabled and "LOCAL ONLY" or "ALL EFFECTS OFF")
     end
 
-    studioButton(shaderCard, "CINEMATIC", 16, 64, 112).Activated:Connect(function() setShaderPreset("CINEMATIC") end)
-    studioButton(shaderCard, "VIBRANT", 137, 64, 112).Activated:Connect(function() setShaderPreset("VIBRANT") end)
-    studioButton(shaderCard, "NOIR", 258, 64, 112).Activated:Connect(function() setShaderPreset("NOIR") end)
-    studioButton(shaderCard, "OFF", 379, 64, 115).Activated:Connect(function() setShaderPreset("OFF") end)
+    local profileButtons = {
+        {"CINEMATIC", 16, 64}, {"VIBRANT", 137, 64}, {"NOIR", 258, 64}, {"DUSK", 379, 64},
+        {"ARCTIC", 16, 103}, {"SUNSET", 137, 103}, {"DREAM", 258, 103}, {"OFF", 379, 103},
+    }
+    for _, entry in ipairs(profileButtons) do
+        local name, x, y = entry[1], entry[2], entry[3]
+        studioButton(shaderCard, name, x, y, 112).Activated:Connect(function()
+            setShaderPreset(name)
+        end)
+    end
 
     gui.Destroying:Connect(function()
         if shaderFolder and shaderFolder.Parent then shaderFolder:Destroy() end
