@@ -2957,7 +2957,7 @@ close.TextColor3 = Color3.fromRGB(242, 246, 252)
 do
     local deck = make("Frame", {
         Name = "GhostCommandDeck", Position = UDim2.fromOffset(570, 1450),
-        Size = UDim2.fromOffset(510, 292), BackgroundColor3 = Color3.fromRGB(20, 24, 31),
+        Size = UDim2.fromOffset(510, 420), BackgroundColor3 = Color3.fromRGB(20, 24, 31),
         BackgroundTransparency = 0.03, BorderSizePixel = 0,
     }, scrollBody)
     make("UICorner", {CornerRadius = UDim.new(0, 12)}, deck)
@@ -3129,6 +3129,124 @@ do
     for _, button in ipairs({smaller, larger}) do make("UICorner", {CornerRadius = UDim.new(0, 6)}, button) end
     smaller.Activated:Connect(function() changeScale(-0.04) end)
     larger.Activated:Connect(function() changeScale(0.04) end)
+    -- Local command console: these commands only affect this player's client/session.
+    toast.Position = UDim2.new(0, 18, 1, -28)
+    local commandLabel = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 290),
+        Size = UDim2.new(1, -36, 0, 18), Font = Enum.Font.GothamBold,
+        Text = "LOCAL COMMAND CONSOLE", TextColor3 = Color3.fromRGB(190, 202, 217),
+        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, deck)
+    local commandInput = make("TextBox", {
+        Name = "LocalCommandInput", Position = UDim2.fromOffset(18, 314),
+        Size = UDim2.new(1, -36, 0, 34), BackgroundColor3 = Color3.fromRGB(30, 36, 44),
+        Text = "", PlaceholderText = "Type help, sit, coords, time day, fov 80...",
+        PlaceholderColor3 = Color3.fromRGB(142, 153, 168),
+        TextColor3 = Color3.fromRGB(239, 243, 249), Font = Enum.Font.Code,
+        TextSize = 12, ClearTextOnFocus = false, BorderSizePixel = 0,
+    }, deck)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, commandInput)
+    make("UIStroke", {Color = Color3.fromRGB(94, 109, 127), Transparency = 0.42, Thickness = 1}, commandInput)
+    local commandHelp = make("TextLabel", {
+        Name = "CommandHelp", BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(18, 353), Size = UDim2.new(1, -36, 0, 34),
+        Font = Enum.Font.Gotham, Text = "HELP  •  SIT / STAND / RESET / COORDS / TIME DAY|NIGHT / FOV 70 / SPEED 16 / JUMP 50",
+        TextColor3 = Color3.fromRGB(157, 169, 184), TextSize = 9,
+        TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+    }, deck)
+    local coordsLabel
+    local savedClock = game:GetService("Lighting").ClockTime
+    local savedWaypoint
+    local commandHistory = {}
+    local historyIndex = 0
+    local function runLocalCommand(raw)
+        local parts = string.split(string.lower(raw), " ")
+        local command = parts[1]
+        local value = tonumber(parts[2])
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local lighting = game:GetService("Lighting")
+        if command == "" then return end
+        if command == "help" then
+            notify("LOCAL: sit, stand, reset, coords, time day/night, fov, speed, jump, mark, return")
+        elseif command == "sit" and humanoid then
+            humanoid.Sit = true; notify("SIT ENABLED")
+        elseif command == "stand" and humanoid then
+            humanoid.Sit = false; notify("STAND ENABLED")
+        elseif command == "reset" and humanoid then
+            humanoid.Health = 0; notify("LOCAL CHARACTER RESET")
+        elseif command == "coords" then
+            if coordsLabel then
+                coordsLabel:Destroy(); coordsLabel = nil; notify("COORDINATES HIDDEN")
+            else
+                coordsLabel = make("TextLabel", {
+                    Name = "GhostCoordinates", AnchorPoint = Vector2.new(1, 0),
+                    Position = UDim2.new(1, -18, 0, 82), Size = UDim2.fromOffset(230, 28),
+                    BackgroundColor3 = Color3.fromRGB(15, 18, 23), BackgroundTransparency = 0.12,
+                    Text = "XYZ  --", TextColor3 = Color3.fromRGB(235, 241, 248),
+                    Font = Enum.Font.Code, TextSize = 12, BorderSizePixel = 0,
+                }, gui)
+                make("UICorner", {CornerRadius = UDim.new(0, 7)}, coordsLabel)
+                notify("COORDINATES VISIBLE")
+            end
+        elseif command == "time" and (parts[2] == "day" or parts[2] == "night") then
+            lighting.ClockTime = parts[2] == "day" and 14 or 0
+            notify("LOCAL LIGHTING TIME UPDATED")
+        elseif command == "time" and parts[2] == "reset" then
+            lighting.ClockTime = savedClock; notify("LOCAL TIME RESTORED")
+        elseif command == "fov" and value then
+            enhancements.fov = math.clamp(value, 40, 110); applyFov(); notify("FOV SET TO " .. enhancements.fov)
+        elseif command == "speed" and value and humanoid then
+            local speed = math.clamp(value, 0, 50)
+            speedBox.Text = tostring(speed); humanoid.WalkSpeed = speed; notify("LOCAL WALK SPEED UPDATED")
+        elseif command == "jump" and value and humanoid then
+            local jump = math.clamp(value, 0, 100)
+            jumpBox.Text = tostring(jump); humanoid.UseJumpPower = true
+            humanoid.JumpPower = jump; notify("LOCAL JUMP POWER UPDATED")
+        elseif command == "mark" and root then
+            savedWaypoint = root.CFrame; notify("SESSION WAYPOINT SAVED")
+        elseif command == "return" and root and savedWaypoint then
+            root.CFrame = savedWaypoint; notify("RETURNED TO SESSION WAYPOINT")
+        else
+            notify("UNKNOWN COMMAND OR MISSING VALUE  •  TYPE HELP")
+        end
+    end
+    commandInput.FocusLost:Connect(function(enterPressed)
+        if not enterPressed then return end
+        local raw = commandInput.Text
+        if raw:gsub("%s+", "") == "" then return end
+        table.insert(commandHistory, raw)
+        if #commandHistory > 30 then table.remove(commandHistory, 1) end
+        historyIndex = #commandHistory + 1
+        runLocalCommand(raw)
+        commandInput.Text = ""
+    end)
+    game:GetService("RunService").RenderStepped:Connect(function()
+        if coordsLabel and coordsLabel.Parent then
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            if root then
+                local p = root.Position
+                coordsLabel.Text = string.format("XYZ  %.1f  /  %.1f  /  %.1f", p.X, p.Y, p.Z)
+            end
+        end
+    end)
+    game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+        if processed or not panel.Visible or commandInput:IsFocused() then return end
+        if input.KeyCode == Enum.KeyCode.Slash then
+            commandInput:CaptureFocus()
+        elseif input.KeyCode == Enum.KeyCode.Up and #commandHistory > 0 then
+            historyIndex = math.max(1, historyIndex - 1)
+            commandInput.Text = commandHistory[historyIndex]
+            commandInput.CursorPosition = #commandInput.Text + 1
+        elseif input.KeyCode == Enum.KeyCode.Down and #commandHistory > 0 then
+            historyIndex = math.min(#commandHistory + 1, historyIndex + 1)
+            commandInput.Text = commandHistory[historyIndex] or ""
+            commandInput.CursorPosition = #commandInput.Text + 1
+        end
+    end)
+
     search:GetPropertyChangedSignal("Text"):Connect(function()
         local query = string.lower(search.Text)
         for _, button in ipairs(actionButtons) do
@@ -3169,5 +3287,5 @@ do
             TweenService:Create(quickNav, TweenInfo.new(0.16), {BackgroundTransparency = 1}):Play()
         end
     end)
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 1810)
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 1910)
 end
