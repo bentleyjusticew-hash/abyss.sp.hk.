@@ -3158,19 +3158,75 @@ do
     local coordsLabel
     local savedClock = game:GetService("Lighting").ClockTime
     local savedWaypoint
+    local savedZoom = player.CameraMaxZoomDistance
+    local savedLighting = {
+        Ambient = lighting and lighting.Ambient,
+    }
+    local lightingService = game:GetService("Lighting")
+    savedLighting = {
+        Ambient = lightingService.Ambient,
+        OutdoorAmbient = lightingService.OutdoorAmbient,
+        Brightness = lightingService.Brightness,
+        GlobalShadows = lightingService.GlobalShadows,
+    }
+    local fullbrightOn = false
+    local perfOn = false
+    local perfStates = {}
     local commandHistory = {}
     local historyIndex = 0
+    local function setPerformance(enabled)
+        perfOn = enabled
+        local function applyEffect(item)
+            if item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam")
+                or item:IsA("Fire") or item:IsA("Smoke") or item:IsA("Sparkles") then
+                if enabled then
+                    if perfStates[item] == nil then perfStates[item] = item.Enabled end
+                    item.Enabled = false
+                elseif perfStates[item] ~= nil then
+                    item.Enabled = perfStates[item]
+                    perfStates[item] = nil
+                end
+            elseif item:IsA("BasePart") then
+                if enabled then
+                    if perfStates[item] == nil then perfStates[item] = item.CastShadow end
+                    item.CastShadow = false
+                elseif perfStates[item] ~= nil then
+                    item.CastShadow = perfStates[item]
+                    perfStates[item] = nil
+                end
+            end
+        end
+        for _, item in ipairs(workspace:GetDescendants()) do applyEffect(item) end
+        notify(enabled and "LOCAL PERFORMANCE MODE ON" or "LOCAL PERFORMANCE MODE OFF")
+    end
+    workspace.DescendantAdded:Connect(function(item)
+        if perfOn then
+            task.defer(function()
+                if item.Parent then
+                    if item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam")
+                        or item:IsA("Fire") or item:IsA("Smoke") or item:IsA("Sparkles") then
+                        if perfStates[item] == nil then perfStates[item] = item.Enabled end
+                        item.Enabled = false
+                    elseif item:IsA("BasePart") then
+                        if perfStates[item] == nil then perfStates[item] = item.CastShadow end
+                        item.CastShadow = false
+                    end
+                end
+            end)
+        end
+    end)
     local function runLocalCommand(raw)
         local parts = string.split(string.lower(raw), " ")
         local command = parts[1]
-        local value = tonumber(parts[2])
+        local argument = parts[2]
+        local value = tonumber(argument)
         local character = player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         local root = character and character:FindFirstChild("HumanoidRootPart")
-        local lighting = game:GetService("Lighting")
+        local lightingService = game:GetService("Lighting")
         if command == "" then return end
         if command == "help" then
-            notify("LOCAL: sit, stand, reset, coords, time day/night, fov, speed, jump, mark, return")
+            notify("LOCAL: sit/stand/reset/coords/time/fov/speed/jump/zoom/fullbright/perf/mark/return")
         elseif command == "sit" and humanoid then
             humanoid.Sit = true; notify("SIT ENABLED")
         elseif command == "stand" and humanoid then
@@ -3191,20 +3247,49 @@ do
                 make("UICorner", {CornerRadius = UDim.new(0, 7)}, coordsLabel)
                 notify("COORDINATES VISIBLE")
             end
-        elseif command == "time" and (parts[2] == "day" or parts[2] == "night") then
-            lighting.ClockTime = parts[2] == "day" and 14 or 0
+        elseif command == "time" and (argument == "day" or argument == "night") then
+            lightingService.ClockTime = argument == "day" and 14 or 0
             notify("LOCAL LIGHTING TIME UPDATED")
-        elseif command == "time" and parts[2] == "reset" then
-            lighting.ClockTime = savedClock; notify("LOCAL TIME RESTORED")
+        elseif command == "time" and argument == "reset" then
+            lightingService.ClockTime = savedClock; notify("LOCAL TIME RESTORED")
+        elseif command == "fullbright" and (argument == "on" or argument == "off") then
+            fullbrightOn = argument == "on"
+            if fullbrightOn then
+                lightingService.Ambient = Color3.fromRGB(190, 190, 190)
+                lightingService.OutdoorAmbient = Color3.fromRGB(190, 190, 190)
+                lightingService.Brightness = 3
+                lightingService.GlobalShadows = false
+            else
+                lightingService.Ambient = savedLighting.Ambient
+                lightingService.OutdoorAmbient = savedLighting.OutdoorAmbient
+                lightingService.Brightness = savedLighting.Brightness
+                lightingService.GlobalShadows = savedLighting.GlobalShadows
+            end
+            notify(fullbrightOn and "LOCAL FULLBRIGHT ON" or "ORIGINAL LIGHTING RESTORED")
+        elseif command == "perf" and (argument == "on" or argument == "off") then
+            setPerformance(argument == "on")
+        elseif command == "fov" and argument == "reset" then
+            enhancements.fov = 70; applyFov(); notify("FOV RESET")
         elseif command == "fov" and value then
             enhancements.fov = math.clamp(value, 40, 110); applyFov(); notify("FOV SET TO " .. enhancements.fov)
+        elseif command == "speed" and argument == "reset" and humanoid then
+            speedBox.Text = tostring(DEFAULT_SPEED); humanoid.WalkSpeed = DEFAULT_SPEED
+            notify("WALK SPEED RESET")
         elseif command == "speed" and value and humanoid then
             local speed = math.clamp(value, 0, 50)
             speedBox.Text = tostring(speed); humanoid.WalkSpeed = speed; notify("LOCAL WALK SPEED UPDATED")
+        elseif command == "jump" and argument == "reset" and humanoid then
+            jumpBox.Text = tostring(DEFAULT_JUMP); humanoid.UseJumpPower = true
+            humanoid.JumpPower = DEFAULT_JUMP; notify("JUMP POWER RESET")
         elseif command == "jump" and value and humanoid then
             local jump = math.clamp(value, 0, 100)
             jumpBox.Text = tostring(jump); humanoid.UseJumpPower = true
             humanoid.JumpPower = jump; notify("LOCAL JUMP POWER UPDATED")
+        elseif command == "zoom" and argument == "reset" then
+            player.CameraMaxZoomDistance = savedZoom; notify("CAMERA ZOOM RESTORED")
+        elseif command == "zoom" and value then
+            player.CameraMaxZoomDistance = math.clamp(value, 8, 128)
+            notify("CAMERA MAX ZOOM UPDATED")
         elseif command == "mark" and root then
             savedWaypoint = root.CFrame; notify("SESSION WAYPOINT SAVED")
         elseif command == "return" and root and savedWaypoint then
