@@ -4688,6 +4688,21 @@ do
         TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
     }, timerCard)
     local timerRunning, timerStarted, timerElapsed, timerLaps = false, 0, 0, 0
+    local lapTimes, lastLapAt, bestLap = {}, 0, nil
+    local lapSummary = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 60),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Code,
+        Text = "LAPS: NONE   •   BEST: --", TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, timerCard)
+    local function refreshLapSummary()
+        local recent = {}
+        for i = math.max(1, #lapTimes - 2), #lapTimes do
+            if lapTimes[i] then table.insert(recent, "L" .. i .. " " .. formatTimer(lapTimes[i])) end
+        end
+        lapSummary.Text = (#lapTimes == 0 and "LAPS: NONE" or table.concat(recent, "   •   "))
+            .. "   •   BEST: " .. (bestLap and formatTimer(bestLap) or "--")
+    end
     local function timerValue()
         return timerElapsed + (timerRunning and (os.clock() - timerStarted) or 0)
     end
@@ -4708,11 +4723,24 @@ do
     end)
     timerReset.Activated:Connect(function()
         timerRunning, timerStarted, timerElapsed, timerLaps = false, 0, 0, 0
+        table.clear(lapTimes)
+        lastLapAt, bestLap = 0, nil
         timerLabel.Text = "00:00.0   •   RESET"
+        refreshLapSummary()
     end)
     timerLap.Activated:Connect(function()
+        if not timerRunning and timerElapsed == 0 then
+            timerLabel.Text = "START THE TIMER FIRST"
+            return
+        end
+        local now = timerValue()
+        local split = now - lastLapAt
+        lastLapAt = now
         timerLaps += 1
-        timerLabel.Text = formatTimer(timerValue()) .. "   •   LAP " .. timerLaps
+        table.insert(lapTimes, split)
+        bestLap = bestLap and math.min(bestLap, split) or split
+        timerLabel.Text = formatTimer(now) .. "   •   LAP " .. timerLaps
+        refreshLapSummary()
     end)
     local timerConnection = RunService.RenderStepped:Connect(function()
         if timerRunning then timerLabel.Text = formatTimer(timerValue()) .. "   •   RUNNING" end
@@ -4726,8 +4754,9 @@ do
         TextColor3 = Color3.fromRGB(213, 222, 235), TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Left,
     }, statsCard)
-    local jumpCount, distanceTravelled, peakY = 0, 0, nil
+    local jumpCount, distanceTravelled, peakY, bestSpeed = 0, 0, nil, 0
     local previousPosition, statsCharacterConnection = nil, nil
+    local statsSampleAccumulator = 0
     local function bindPracticeCharacter(character)
         if statsCharacterConnection then statsCharacterConnection:Disconnect() end
         local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
@@ -4747,13 +4776,18 @@ do
         if root then
             if previousPosition then
                 local delta = root.Position - previousPosition
-                distanceTravelled += Vector3.new(delta.X, 0, delta.Z).Magnitude
+                local horizontalDelta = Vector3.new(delta.X, 0, delta.Z).Magnitude
+                -- Ignore large position discontinuities (respawns/teleports) in the practice odometer.
+                if horizontalDelta <= 2.5 then distanceTravelled += horizontalDelta end
+            end
+            local horizontalSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+            bestSpeed = math.max(bestSpeed, horizontalSpeed)
             end
             previousPosition = root.Position
             peakY = peakY and math.max(peakY, root.Position.Y) or root.Position.Y
         end
-        statsLabel.Text = string.format("JUMPS %d   •   DISTANCE %.1f   •   PEAK Y %s",
-            jumpCount, distanceTravelled, peakY and string.format("%.1f", peakY) or "--")
+        statsLabel.Text = string.format("JUMPS %d   •   DIST %.1f   •   PEAK %s   •   TOP SPEED %.1f",
+            jumpCount, distanceTravelled, peakY and string.format("%.1f", peakY) or "--", bestSpeed)
     end)
     studioButton(statsCard, "RESET JUMP COUNT", 16, 88, 145).Activated:Connect(function() jumpCount = 0 end)
     studioButton(statsCard, "RESET DISTANCE", 174, 88, 145).Activated:Connect(function()
@@ -4762,6 +4796,12 @@ do
     studioButton(statsCard, "RESET PEAK", 332, 88, 162).Activated:Connect(function()
         local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         peakY = root and root.Position.Y or nil
+    end)
+    local resetAllStats = studioButton(statsCard, "RESET ALL STATS", 16, 118, 478)
+    resetAllStats.Activated:Connect(function()
+        jumpCount, distanceTravelled, bestSpeed = 0, 0, 0
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        peakY, previousPosition = root and root.Position.Y or nil, root and root.Position or nil
     end)
 
     local characterCard = makeCard("GhostCharacterToolkit", "CHARACTER TOOLKIT  •  4 ACTIONS", 4880, 150)
@@ -4866,6 +4906,31 @@ do
         if humanoid and tools[1] then humanoid:EquipTool(tools[1]) end
         refreshInventory()
     end)
+    local inventoryConnections = {}
+    local function watchInventory(container)
+        if not container then return end
+        table.insert(inventoryConnections, container.ChildAdded:Connect(function(item)
+            if item:IsA("Tool") then task.defer(refreshInventory) end
+        end))
+        table.insert(inventoryConnections, container.ChildRemoved:Connect(function(item)
+            if item:IsA("Tool") then task.defer(refreshInventory) end
+        end))
+    end
+    local currentBackpack = player:FindFirstChildOfClass("Backpack")
+    watchInventory(currentBackpack)
+    watchInventory(player.Character)
+    local backpackAddedConnection = player.ChildAdded:Connect(function(item)
+        if item:IsA("Backpack") then
+            currentBackpack = item
+            watchInventory(item)
+            refreshInventory()
+        end
+    end)
+    local inventoryCharacterConnection = player.CharacterAdded:Connect(function(character)
+        watchInventory(character)
+        task.defer(refreshInventory)
+    end)
+    refreshInventory()
 
     local notesCard = makeCard("GhostSessionNotes", "SESSION NOTES  •  4 FEATURES", 5200, 184)
     local notesBox = make("TextBox", {
@@ -4884,6 +4949,15 @@ do
         TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
     }, notesCard)
     local savedSessionNote = ""
+    notesBox.MaxVisibleGraphemes = -1
+    notesBox:GetPropertyChangedSignal("Text"):Connect(function()
+        if #notesBox.Text > 3000 then notesBox.Text = string.sub(notesBox.Text, 1, 3000) end
+        notesStatus.Text = "DRAFT  •  " .. #notesBox.Text .. " / 3000 CHARACTERS"
+    end)
+    notesBox.FocusLost:Connect(function()
+        savedSessionNote = notesBox.Text
+        notesStatus.Text = "AUTO-SAVED LOCALLY  •  " .. #savedSessionNote .. " CHARACTERS"
+    end)
     studioButton(notesCard, "SAVE NOTE", 16, 112, 112).Activated:Connect(function()
         savedSessionNote = notesBox.Text
         notesStatus.Text = "NOTE SAVED LOCALLY  •  " .. #savedSessionNote .. " CHARACTERS"
@@ -4893,7 +4967,7 @@ do
         notesStatus.Text = "SAVED NOTE LOADED"
     end)
     studioButton(notesCard, "ADD TIME", 258, 112, 112).Activated:Connect(function()
-        notesBox.Text ..= (notesBox.Text == "" and "" or "\\n") .. os.date("[%H:%M:%S] ")
+        notesBox.Text ..= (notesBox.Text == "" and "" or "\n") .. os.date("[%H:%M:%S] ")
     end)
     studioButton(notesCard, "CLEAR NOTE", 379, 112, 115).Activated:Connect(function()
         notesBox.Text, savedSessionNote = "", ""
@@ -4907,6 +4981,11 @@ do
         if statsConnection then statsConnection:Disconnect() end
         if statsCharacterConnection then statsCharacterConnection:Disconnect() end
         if characterAddedConnection then characterAddedConnection:Disconnect() end
+        if backpackAddedConnection then backpackAddedConnection:Disconnect() end
+        if inventoryCharacterConnection then inventoryCharacterConnection:Disconnect() end
+        for _, connection in ipairs(inventoryConnections) do
+            if connection then connection:Disconnect() end
+        end
         if colorGrade then colorGrade:Destroy() end
         if fieldBloom then fieldBloom:Destroy() end
         if fieldRays then fieldRays:Destroy() end
