@@ -4641,9 +4641,13 @@ do
         end
     end
     studioButton(worldCard, "HIDE ATMOSPHERE", 16, 62, 112).Activated:Connect(function()
-        if fieldAtmosphere and fieldAtmosphere.Parent then
+        if fieldAtmosphere then
             atmosphereHidden = not atmosphereHidden
-            fieldAtmosphere.Parent = atmosphereHidden and nil or Lighting
+            if atmosphereHidden then
+                fieldAtmosphere.Parent = nil
+            else
+                fieldAtmosphere.Parent = Lighting
+            end
         end
     end)
     studioButton(worldCard, "RESTORE LIGHTING", 137, 62, 112).Activated:Connect(function()
