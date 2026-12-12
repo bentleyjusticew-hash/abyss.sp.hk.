@@ -555,33 +555,34 @@ local function poseJoint(name, transform)
 end
 
 local function applyThraggPose()
-    -- Crossed-behind-back flight pose with a subtle idle sway.
+    -- Forward-flight silhouette: chest pitched down, arms swept back,
+    -- and legs held straight behind the body. Small sway keeps the pose alive.
     local sway = math.sin(os.clock() * 2.5) * math.rad(1.2)
+    local shoulderPitch = math.rad(-42)
+    local shoulderRoll = math.rad(54)
 
     if flyRig == "R6" then
-        -- Arms hang lower and fold inward so the hands sit around the waist.
         poseJoint("Right Shoulder",
-            CFrame.Angles(math.rad(-18) + sway, math.rad(-32), math.rad(48)))
+            CFrame.Angles(shoulderPitch + sway, math.rad(-12), shoulderRoll))
         poseJoint("Left Shoulder",
-            CFrame.Angles(math.rad(-18) - sway, math.rad(32), math.rad(-48)))
-        poseJoint("Right Hip", CFrame.Angles(math.rad(-8), 0, math.rad(2)))
-        poseJoint("Left Hip", CFrame.Angles(math.rad(-8), 0, math.rad(-2)))
+            CFrame.Angles(shoulderPitch - sway, math.rad(12), -shoulderRoll))
+        poseJoint("Right Hip", CFrame.Angles(math.rad(-16), 0, math.rad(2)))
+        poseJoint("Left Hip", CFrame.Angles(math.rad(-16), 0, math.rad(-2)))
         poseJoint("RootJoint", CFrame.Angles(flyLean, 0, flyBank))
-        poseJoint("Neck", CFrame.Angles(math.rad(-8) - flyLean * 0.12, 0, -flyBank * 0.2))
+        poseJoint("Neck", CFrame.Angles(math.rad(5) - flyLean * 0.08, 0, -flyBank * 0.2))
     else
-        -- Elbows bend inward and forearms settle across the front of the waist.
         poseJoint("RightShoulder",
-            CFrame.Angles(math.rad(-18) + sway, math.rad(-30), math.rad(42)))
+            CFrame.Angles(shoulderPitch + sway, math.rad(-10), shoulderRoll))
         poseJoint("LeftShoulder",
-            CFrame.Angles(math.rad(-18) - sway, math.rad(30), math.rad(-42)))
-        poseJoint("RightElbow", CFrame.Angles(math.rad(-82), 0, math.rad(-10)))
-        poseJoint("LeftElbow", CFrame.Angles(math.rad(-82), 0, math.rad(10)))
-        poseJoint("RightWrist", CFrame.Angles(math.rad(16), 0, math.rad(-8)))
-        poseJoint("LeftWrist", CFrame.Angles(math.rad(16), 0, math.rad(8)))
-        poseJoint("RightHip", CFrame.Angles(math.rad(-7), 0, math.rad(2)))
-        poseJoint("LeftHip", CFrame.Angles(math.rad(-7), 0, math.rad(-2)))
+            CFrame.Angles(shoulderPitch - sway, math.rad(10), -shoulderRoll))
+        poseJoint("RightElbow", CFrame.Angles(math.rad(-18), 0, math.rad(-4)))
+        poseJoint("LeftElbow", CFrame.Angles(math.rad(-18), 0, math.rad(4)))
+        poseJoint("RightWrist", CFrame.Angles(math.rad(4), 0, math.rad(-3)))
+        poseJoint("LeftWrist", CFrame.Angles(math.rad(4), 0, math.rad(3)))
+        poseJoint("RightHip", CFrame.Angles(math.rad(-16), 0, math.rad(2)))
+        poseJoint("LeftHip", CFrame.Angles(math.rad(-16), 0, math.rad(-2)))
         poseJoint("Waist", CFrame.Angles(flyLean, 0, flyBank))
-        poseJoint("Neck", CFrame.Angles(math.rad(-7) - flyLean * 0.12, 0, -flyBank * 0.2))
+        poseJoint("Neck", CFrame.Angles(math.rad(5) - flyLean * 0.08, 0, -flyBank * 0.2))
     end
 end
 
@@ -864,10 +865,10 @@ local function startThraggFly()
         local forwardAmount = math.clamp(-localFlightDirection.Z, -1, 1)
         local sideAmount = math.clamp(localFlightDirection.X, -1, 1)
         local desiredLean = forwardAmount >= 0
-            and -math.rad(34) * forwardAmount
-            or math.rad(15) * -forwardAmount
-        local desiredBank = -math.rad(19) * sideAmount
-        local poseResponse = 1 - math.exp(-8.5 * deltaTime)
+            and -math.rad(48) * forwardAmount
+            or math.rad(18) * -forwardAmount
+        local desiredBank = -math.rad(22) * sideAmount
+        local poseResponse = 1 - math.exp(-11 * deltaTime)
         flyLean += (desiredLean - flyLean) * poseResponse
         flyBank += (desiredBank - flyBank) * poseResponse
         local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
@@ -2940,10 +2941,10 @@ local aimAssistRadius, aimAssistSmoothness, aimAssistMaxDistance = 110, 0.14, 30
 local aimAssistClock, aimAssistTarget = 0, nil
 
 local aimCard = make("Frame", {
-    Name = "GhostAimAssistCard", Position = UDim2.fromOffset(390, 646),
+    Name = "GhostAimAssistCard", Position = UDim2.fromOffset(620, 36),
     Size = UDim2.fromOffset(340, 160), BackgroundColor3 = Color3.fromRGB(20, 24, 31),
     BackgroundTransparency = 0.03, BorderSizePixel = 0,
-}, panel)
+}, scrollBody)
 make("UICorner", {CornerRadius = UDim.new(0, 9)}, aimCard)
 make("UIStroke", {Color = Color3.fromRGB(110, 130, 155), Transparency = 0.28, Thickness = 1.2}, aimCard)
 make("TextLabel", {
