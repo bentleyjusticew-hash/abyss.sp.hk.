@@ -389,17 +389,19 @@ noclipConnection = RunService.Stepped:Connect(function()
     end
 end)
 
-local noclipButton = extraButton("NOCLIP  [OFF]", 16, 448, function()
+local noclipButton, infiniteJumpButton, dashButton
+
+noclipButton = extraButton("NOCLIP  [OFF]", 16, 448, function()
     setNoclip(not noclipEnabled)
     updateExtraButton(noclipButton, "NOCLIP", noclipEnabled)
 end)
 
-local infiniteJumpButton = extraButton("INFINITE JUMP  [OFF]", 196, 448, function()
+infiniteJumpButton = extraButton("INFINITE JUMP  [OFF]", 196, 448, function()
     infiniteJumpEnabled = not infiniteJumpEnabled
     updateExtraButton(infiniteJumpButton, "INFINITE JUMP", infiniteJumpEnabled)
 end)
 
-local dashButton = extraButton("DASH  [Q]  [OFF]", 16, 486, function()
+dashButton = extraButton("DASH  [Q]  [OFF]", 16, 486, function()
     dashEnabled = not dashEnabled
     updateExtraButton(dashButton, "DASH  [Q]", dashEnabled)
 end)
@@ -1283,6 +1285,7 @@ end
 for _, child in ipairs(panel:GetChildren()) do
     if child ~= scrollBody
         and child ~= top
+        and child ~= sidebar -- Keep the navigation rail fixed outside the scrolling content.
         and child.Name ~= "TopAccent"
         and not child:IsA("UICorner")
         and not child:IsA("UIStroke")
