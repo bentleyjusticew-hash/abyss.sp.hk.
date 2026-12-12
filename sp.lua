@@ -61,11 +61,12 @@ local panel = make("Frame", {
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 make("UIStroke", {Color = red, Thickness = 1.6, Transparency = 0.08}, panel)
 local panelScale = make("UIScale", {Scale = 1}, panel)
+local ghostUserScale = 1
 local function updatePanelScale()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    panelScale.Scale = math.clamp(math.min(viewport.X / 1160, viewport.Y / 740), 0.32, 1)
+    panelScale.Scale = math.clamp(math.min(viewport.X / 1160, viewport.Y / 740), 0.32, 1) * ghostUserScale
 end
 local viewportConnection
 local function bindViewportCamera(camera)
@@ -3844,6 +3845,202 @@ do
         hudText.Text = #parts > 0 and table.concat(parts, "\\n") or "HUD METRICS OFF"
         hud.Visible = hudEnabled
     end)
+end
+
+-- GHOST STUDIO UPGRADES // performance graph, camera presets, and UI customization.
+do
+    local studioY = 1960
+    local function makeCard(name, title, y, height)
+        local card = make("Frame", {
+            Name = name,
+            Position = UDim2.fromOffset(570, y),
+            Size = UDim2.fromOffset(510, height),
+            BackgroundColor3 = Color3.fromRGB(17, 20, 25),
+            BackgroundTransparency = 0.04,
+            BorderSizePixel = 0,
+        }, scrollBody)
+        make("UICorner", {CornerRadius = UDim.new(0, 10)}, card)
+        make("UIStroke", {Color = Color3.fromRGB(92, 105, 121), Thickness = 1, Transparency = 0.25}, card)
+        make("TextLabel", {
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(16, 12),
+            Size = UDim2.new(1, -32, 0, 22),
+            Font = Enum.Font.GothamBlack,
+            Text = title,
+            TextColor3 = Color3.fromRGB(220, 228, 238),
+            TextSize = 14,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, card)
+        return card
+    end
+
+    -- PERFORMANCE CENTER: rolling frame-time history and memory estimate.
+    local perfCard = makeCard("GhostPerformanceCenter", "PERFORMANCE CENTER", studioY, 190)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 16),
+        Font = Enum.Font.Gotham,
+        Text = "LIVE FRAME RATE HISTORY  •  CLIENT MEMORY",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, perfCard)
+    local graph = make("Frame", {
+        Position = UDim2.fromOffset(16, 62),
+        Size = UDim2.fromOffset(310, 82),
+        BackgroundColor3 = Color3.fromRGB(10, 13, 17),
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+    }, perfCard)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, graph)
+    local graphBars = {}
+    for i = 1, 40 do
+        graphBars[i] = make("Frame", {
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new((i - 1) / 40, 1, 1, -5),
+            Size = UDim2.new(1 / 40, -2, 0, 8),
+            BackgroundColor3 = Color3.fromRGB(184, 198, 216),
+            BorderSizePixel = 0,
+        }, graph)
+        make("UICorner", {CornerRadius = UDim.new(0, 2)}, graphBars[i])
+    end
+    local perfReadout = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(340, 65),
+        Size = UDim2.fromOffset(154, 76),
+        Font = Enum.Font.Code,
+        Text = "FPS  --\nFRAME  -- ms\nMEM  -- MB",
+        TextColor3 = Color3.fromRGB(211, 221, 234),
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+    }, perfCard)
+    local perfHistory = {}
+    local perfFrames, perfTime = 0, 0
+    local perfLastUpdate = 0
+    local StatsService = game:GetService("Stats")
+    RunService.RenderStepped:Connect(function(dt)
+        perfFrames += 1
+        perfTime += dt
+        if perfTime < 0.25 then return end
+        local fps = math.floor(perfFrames / math.max(perfTime, 0.001) + 0.5)
+        local frameMs = 1000 / math.max(fps, 1)
+        perfFrames, perfTime = 0, 0
+        table.insert(perfHistory, fps)
+        if #perfHistory > 40 then table.remove(perfHistory, 1) end
+        for i, bar in ipairs(graphBars) do
+            local sample = perfHistory[i] or fps
+            local height = math.clamp(sample / 120, 0.06, 1) * 70
+            bar.Size = UDim2.new(1 / 40, -2, 0, height)
+            bar.BackgroundColor3 = sample < 30 and Color3.fromRGB(214, 139, 145)
+                or (sample < 50 and Color3.fromRGB(211, 190, 145) or Color3.fromRGB(184, 198, 216))
+        end
+        local memory = 0
+        pcall(function() memory = StatsService:GetTotalMemoryUsageMb() end)
+        perfReadout.Text = string.format("FPS  %d\nFRAME  %.1f ms\nMEM  %.0f MB", fps, frameMs, memory)
+    end)
+
+    -- CAMERA STUDIO: useful presets and a clean toggle for camera motion.
+    local cameraCard = makeCard("GhostCameraStudio", "CAMERA STUDIO", studioY + 202, 142)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 16),
+        Font = Enum.Font.Gotham,
+        Text = "FIELD OF VIEW PRESETS  •  LOCAL CAMERA SETTINGS",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, cameraCard)
+    local function studioButton(parent, label, x, y, width)
+        local button = make("TextButton", {
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(width, 34),
+            BackgroundColor3 = Color3.fromRGB(43, 50, 60),
+            Text = label,
+            TextColor3 = Color3.fromRGB(241, 244, 248),
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            BorderSizePixel = 0,
+        }, parent)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+        return button
+    end
+    for index, preset in ipairs({{"CINEMATIC", 60}, {"DEFAULT", 70}, {"WIDE", 85}, {"ULTRA", 95}}) do
+        local button = studioButton(cameraCard, preset[1] .. "  " .. preset[2] .. "°", 16 + (index - 1) * 121, 66, 113)
+        button.Activated:Connect(function()
+            enhancements.fov = preset[2]
+            applyFov()
+        end)
+    end
+    local motionButton = studioButton(cameraCard, "CAMERA MOTION: ON", 16, 106, 478)
+    local function refreshMotionButton()
+        motionButton.Text = "CAMERA MOTION: " .. (enhancements.cameraEffects and "ON" or "OFF")
+        motionButton.BackgroundColor3 = enhancements.cameraEffects and Color3.fromRGB(73, 86, 101) or Color3.fromRGB(34, 37, 43)
+    end
+    motionButton.Activated:Connect(function()
+        enhancements.cameraEffects = not enhancements.cameraEffects
+        refreshMotionButton()
+    end)
+    refreshMotionButton()
+
+    -- UI CUSTOMIZER: scale and panel opacity; no saved data or external services.
+    local uiCard = makeCard("GhostUICustomizer", "UI CUSTOMIZER", studioY + 356, 154)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 16),
+        Font = Enum.Font.Gotham,
+        Text = "ADJUST THE MAIN WINDOW",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, uiCard)
+    local scaleReadout = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 64),
+        Size = UDim2.fromOffset(120, 28),
+        Font = Enum.Font.GothamBold,
+        Text = "UI SCALE  100%",
+        TextColor3 = Color3.fromRGB(226, 233, 241),
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, uiCard)
+    local scaleDown = studioButton(uiCard, "−", 145, 61, 52)
+    local scaleUp = studioButton(uiCard, "+", 203, 61, 52)
+    local opacityLabel = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 105),
+        Size = UDim2.fromOffset(120, 25),
+        Font = Enum.Font.GothamBold,
+        Text = "PANEL OPACITY",
+        TextColor3 = Color3.fromRGB(226, 233, 241),
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, uiCard)
+    local opacityButton = studioButton(uiCard, "20%", 145, 101, 110)
+    local opacitySteps = {0, 0.08, 0.16, 0.24, 0.32}
+    local opacityIndex = 2
+    local function refreshScale()
+        updatePanelScale()
+        scaleReadout.Text = "UI SCALE  " .. tostring(math.floor(ghostUserScale * 100 + 0.5)) .. "%"
+    end
+    scaleDown.Activated:Connect(function()
+        ghostUserScale = math.max(0.75, math.floor((ghostUserScale - 0.05) * 100 + 0.5) / 100)
+        refreshScale()
+    end)
+    scaleUp.Activated:Connect(function()
+        ghostUserScale = math.min(1.15, math.floor((ghostUserScale + 0.05) * 100 + 0.5) / 100)
+        refreshScale()
+    end)
+    opacityButton.Activated:Connect(function()
+        opacityIndex = opacityIndex % #opacitySteps + 1
+        panel.BackgroundTransparency = opacitySteps[opacityIndex]
+        opacityButton.Text = tostring(math.floor(opacitySteps[opacityIndex] * 100 + 0.5)) .. "%"
+    end)
+
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 2530)
 end
 
 -- GHOST GLOBAL UI POLISH // visual-only pass; does not alter feature behavior.
