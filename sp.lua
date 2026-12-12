@@ -3666,7 +3666,7 @@ do
     local utilityCard = make("Frame", {
         Name = "SessionUtilities",
         Position = UDim2.fromOffset(570, 1690),
-        Size = UDim2.fromOffset(510, 190),
+        Size = UDim2.fromOffset(510, 252),
         BackgroundColor3 = Color3.fromRGB(17, 20, 25),
         BackgroundTransparency = 0.04,
         BorderSizePixel = 0,
@@ -3723,12 +3723,93 @@ do
     hudToggle("PING", 180, function() return showPing end, function(v) showPing = v end)
     hudToggle("CLOCK", 344, function() return showClock end, function(v) showClock = v end)
 
+    -- CENTER RETICLE // purely visual client-side aiming reference.
+    local reticleEnabled = false
+    local reticleSize = 12
+    local reticle = make("Frame", {
+        Name = "GhostCenterReticle",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(1, 1),
+        BackgroundTransparency = 1,
+        Visible = false,
+        ZIndex = 200,
+    }, gui)
+
+    local reticleParts = {}
+    local function addReticlePart(name, position, size)
+        local part = make("Frame", {
+            Name = name,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = position,
+            Size = size,
+            BackgroundColor3 = Color3.fromRGB(238, 242, 248),
+            BackgroundTransparency = 0.08,
+            BorderSizePixel = 0,
+            ZIndex = 201,
+        }, reticle)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, part)
+        table.insert(reticleParts, part)
+    end
+
+    local function rebuildReticle()
+        for _, part in ipairs(reticleParts) do part:Destroy() end
+        table.clear(reticleParts)
+        local gap = math.max(3, math.floor(reticleSize * 0.32))
+        local arm = math.max(5, math.floor(reticleSize * 0.65))
+        addReticlePart("Top", UDim2.fromOffset(0, -(gap + arm / 2)), UDim2.fromOffset(2, arm))
+        addReticlePart("Bottom", UDim2.fromOffset(0, gap + arm / 2), UDim2.fromOffset(2, arm))
+        addReticlePart("Left", UDim2.fromOffset(-(gap + arm / 2), 0), UDim2.fromOffset(arm, 2))
+        addReticlePart("Right", UDim2.fromOffset(gap + arm / 2, 0), UDim2.fromOffset(arm, 2))
+        addReticlePart("Center", UDim2.fromOffset(0, 0), UDim2.fromOffset(3, 3))
+    end
+    rebuildReticle()
+
+    local reticleButton = make("TextButton", {
+        Position = UDim2.fromOffset(16, 174),
+        Size = UDim2.fromOffset(220, 32),
+        BackgroundColor3 = Color3.fromRGB(43, 50, 60),
+        Text = "CENTER RETICLE  [OFF]",
+        TextColor3 = Color3.fromRGB(241, 244, 248),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        BorderSizePixel = 0,
+    }, utilityCard)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, reticleButton)
+
+    local sizeButton = make("TextButton", {
+        Position = UDim2.fromOffset(246, 174),
+        Size = UDim2.fromOffset(248, 32),
+        BackgroundColor3 = Color3.fromRGB(43, 50, 60),
+        Text = "RETICLE SIZE  [12]",
+        TextColor3 = Color3.fromRGB(241, 244, 248),
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        BorderSizePixel = 0,
+    }, utilityCard)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, sizeButton)
+
+    local function setReticleEnabled(value)
+        reticleEnabled = value
+        reticle.Visible = value
+        reticleButton.Text = "CENTER RETICLE  [" .. (value and "ON" or "OFF") .. "]"
+        reticleButton.BackgroundColor3 = value and Color3.fromRGB(73, 86, 101) or Color3.fromRGB(43, 50, 60)
+    end
+    reticleButton.Activated:Connect(function()
+        setReticleEnabled(not reticleEnabled)
+    end)
+    sizeButton.Activated:Connect(function()
+        reticleSize = reticleSize == 12 and 18 or (reticleSize == 18 and 24 or 12)
+        rebuildReticle()
+        sizeButton.Text = "RETICLE SIZE  [" .. tostring(reticleSize) .. "]"
+    end)
+
     make("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 133),
-        Size = UDim2.new(1, -32, 0, 34),
+        Position = UDim2.fromOffset(16, 216),
+        Size = UDim2.new(1, -32, 0, 24),
         Font = Enum.Font.Gotham,
-        Text = "F6  •  Toggle HUD     |     Values are client-side estimates",
+        Text = "F6  •  HUD     |     V  •  Reticle     |     Local display only",
         TextColor3 = Color3.fromRGB(143, 153, 167),
         TextSize = 9,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -3739,6 +3820,8 @@ do
         if input.KeyCode == Enum.KeyCode.F6 then
             hudEnabled = not hudEnabled
             hud.Visible = hudEnabled
+        elseif input.KeyCode == Enum.KeyCode.V then
+            setReticleEnabled(not reticleEnabled)
         end
     end)
 
