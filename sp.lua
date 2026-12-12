@@ -4171,7 +4171,96 @@ do
         if humanoid then humanoid.Health = 0 end
     end)
 
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 2860)
+    -- SHADER LAB: lightweight client-side post-processing presets.
+    local shaderCard = makeCard("GhostShaderLab", "SHADER LAB  //  POST-PROCESSING", studioY + 932, 156)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = "LOCAL VISUAL FILTERS  •  MAY AFFECT PERFORMANCE",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, shaderCard)
+
+    local shaderFolder = Lighting:FindFirstChild("GhostLocalPostFX")
+    if shaderFolder then shaderFolder:Destroy() end
+    shaderFolder = Instance.new("Folder")
+    shaderFolder.Name = "GhostLocalPostFX"
+    shaderFolder.Parent = Lighting
+
+    local colorGrade = Instance.new("ColorCorrectionEffect")
+    colorGrade.Name = "GhostColorGrade"
+    colorGrade.Enabled = false
+    colorGrade.Parent = shaderFolder
+    local bloom = Instance.new("BloomEffect")
+    bloom.Name = "GhostBloom"
+    bloom.Enabled = false
+    bloom.Parent = shaderFolder
+    local sunRays = Instance.new("SunRaysEffect")
+    sunRays.Name = "GhostSunRays"
+    sunRays.Enabled = false
+    sunRays.Parent = shaderFolder
+    local depthBlur = Instance.new("DepthOfFieldEffect")
+    depthBlur.Name = "GhostDepthOfField"
+    depthBlur.Enabled = false
+    depthBlur.Parent = shaderFolder
+
+    local shaderStatus = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 137),
+        Size = UDim2.new(1, -32, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = "PRESET: OFF",
+        TextColor3 = Color3.fromRGB(187, 199, 214),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, shaderCard)
+
+    local function setShaderPreset(preset)
+        colorGrade.Enabled = preset ~= "OFF"
+        bloom.Enabled = preset == "CINEMATIC" or preset == "VIBRANT"
+        sunRays.Enabled = preset == "CINEMATIC"
+        depthBlur.Enabled = preset == "CINEMATIC"
+        if preset == "CINEMATIC" then
+            colorGrade.Brightness = -0.03
+            colorGrade.Contrast = 0.16
+            colorGrade.Saturation = -0.08
+            colorGrade.TintColor = Color3.fromRGB(222, 231, 255)
+            bloom.Intensity, bloom.Size, bloom.Threshold = 0.28, 24, 1.15
+            sunRays.Intensity, sunRays.Spread = 0.08, 0.75
+            depthBlur.FarIntensity, depthBlur.NearIntensity, depthBlur.FocusDistance, depthBlur.InFocusRadius = 0.08, 0.03, 35, 18
+        elseif preset == "VIBRANT" then
+            colorGrade.Brightness = 0.02
+            colorGrade.Contrast = 0.08
+            colorGrade.Saturation = 0.28
+            colorGrade.TintColor = Color3.fromRGB(255, 248, 238)
+            bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 1.3
+        elseif preset == "NOIR" then
+            colorGrade.Brightness = -0.02
+            colorGrade.Contrast = 0.24
+            colorGrade.Saturation = -1
+            colorGrade.TintColor = Color3.fromRGB(220, 226, 238)
+        else
+            colorGrade.Enabled = false
+            bloom.Enabled = false
+            sunRays.Enabled = false
+            depthBlur.Enabled = false
+        end
+        shaderStatus.Text = "PRESET: " .. preset .. "  •  LOCAL ONLY"
+    end
+
+    studioButton(shaderCard, "CINEMATIC", 16, 64, 112).Activated:Connect(function() setShaderPreset("CINEMATIC") end)
+    studioButton(shaderCard, "VIBRANT", 137, 64, 112).Activated:Connect(function() setShaderPreset("VIBRANT") end)
+    studioButton(shaderCard, "NOIR", 258, 64, 112).Activated:Connect(function() setShaderPreset("NOIR") end)
+    studioButton(shaderCard, "OFF", 379, 64, 115).Activated:Connect(function() setShaderPreset("OFF") end)
+
+    gui.Destroying:Connect(function()
+        if shaderFolder and shaderFolder.Parent then shaderFolder:Destroy() end
+    end)
+
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 3090)
 end
 
 -- GHOST GLOBAL UI POLISH // visual-only pass; does not alter feature behavior.
