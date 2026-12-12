@@ -3614,3 +3614,74 @@ do
         targetLabel.Text = "TARGET  •  " .. (bestPlayer and bestPlayer.DisplayName or "NONE")
     end)
 end
+
+-- GHOST GLOBAL UI POLISH // visual-only pass; does not alter feature behavior.
+do
+    local TweenService = game:GetService("TweenService")
+    local idleStroke = Color3.fromRGB(82, 91, 104)
+    local hoverStroke = Color3.fromRGB(205, 216, 230)
+    local idleText = Color3.fromRGB(238, 241, 246)
+
+    local function polishButton(button)
+        if not button:IsA("TextButton") then return end
+        button.AutoButtonColor = false
+        button.TextColor3 = idleText
+        button.TextWrapped = true
+
+        if not button:FindFirstChildOfClass("UICorner") then
+            make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+        end
+
+        local stroke = button:FindFirstChild("GhostHoverStroke")
+        if not stroke then
+            stroke = make("UIStroke", {
+                Name = "GhostHoverStroke",
+                Color = idleStroke,
+                Thickness = 1,
+                Transparency = 0.48,
+            }, button)
+        end
+
+        local baseColor = button.BackgroundColor3
+        local hovering = false
+        button.MouseEnter:Connect(function()
+            hovering = true
+            TweenService:Create(button, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                BackgroundColor3 = baseColor:Lerp(Color3.fromRGB(185, 195, 208), 0.13)
+            }):Play()
+            TweenService:Create(stroke, TweenInfo.new(0.13), {
+                Color = hoverStroke,
+                Transparency = 0.08,
+                Thickness = 1.35,
+            }):Play()
+        end)
+        button.MouseLeave:Connect(function()
+            hovering = false
+            TweenService:Create(button, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                BackgroundColor3 = baseColor
+            }):Play()
+            TweenService:Create(stroke, TweenInfo.new(0.16), {
+                Color = idleStroke,
+                Transparency = 0.48,
+                Thickness = 1,
+            }):Play()
+        end)
+        button.AncestryChanged:Connect(function(_, parent)
+            if not parent and hovering then
+                hovering = false
+            end
+        end)
+    end
+
+    for _, item in ipairs(gui:GetDescendants()) do
+        polishButton(item)
+    end
+
+    gui.DescendantAdded:Connect(function(item)
+        if item:IsA("TextButton") then
+            task.defer(function()
+                if item.Parent then polishButton(item) end
+            end)
+        end
+    end)
+end
