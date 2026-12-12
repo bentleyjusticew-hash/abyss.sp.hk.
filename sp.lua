@@ -4850,7 +4850,6 @@ do
             end
             local horizontalSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
             bestSpeed = math.max(bestSpeed, horizontalSpeed)
-            end
             previousPosition = root.Position
             peakY = peakY and math.max(peakY, root.Position.Y) or root.Position.Y
         end
