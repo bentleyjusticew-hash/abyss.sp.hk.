@@ -3615,6 +3615,151 @@ do
     end)
 end
 
+-- GHOST SESSION HUD // local quality-of-life telemetry; no player tracking.
+do
+    local hudEnabled = true
+    local showFps, showPing, showClock = true, true, true
+    local frameCount, elapsed, currentFps = 0, 0, 0
+
+    local hud = make("Frame", {
+        Name = "GhostSessionHUD",
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -18, 0, 76),
+        Size = UDim2.fromOffset(206, 76),
+        BackgroundColor3 = Color3.fromRGB(9, 11, 15),
+        BackgroundTransparency = 0.12,
+        BorderSizePixel = 0,
+        Visible = true,
+    }, gui)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, hud)
+    make("UIStroke", {Color = Color3.fromRGB(133, 148, 166), Thickness = 1, Transparency = 0.3}, hud)
+    make("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(34, 39, 47), Color3.fromRGB(10, 12, 16)),
+        Rotation = 90,
+    }, hud)
+
+    local hudTitle = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(10, 6),
+        Size = UDim2.new(1, -20, 0, 16),
+        Font = Enum.Font.GothamBlack,
+        Text = "G H O S T  /  SESSION",
+        TextColor3 = Color3.fromRGB(220, 228, 238),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, hud)
+    local hudText = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(10, 25),
+        Size = UDim2.new(1, -20, 0, 42),
+        Font = Enum.Font.Code,
+        Text = "FPS  --   PING  --\\n--:--:--",
+        TextColor3 = Color3.fromRGB(191, 202, 216),
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+    }, hud)
+
+    local utilityCard = make("Frame", {
+        Name = "SessionUtilities",
+        Position = UDim2.fromOffset(570, 1690),
+        Size = UDim2.fromOffset(510, 190),
+        BackgroundColor3 = Color3.fromRGB(17, 20, 25),
+        BackgroundTransparency = 0.04,
+        BorderSizePixel = 0,
+    }, scrollBody)
+    make("UICorner", {CornerRadius = UDim.new(0, 10)}, utilityCard)
+    make("UIStroke", {Color = Color3.fromRGB(92, 105, 121), Thickness = 1, Transparency = 0.25}, utilityCard)
+
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 12),
+        Size = UDim2.new(1, -32, 0, 22),
+        Font = Enum.Font.GothamBlack,
+        Text = "SESSION HUD",
+        TextColor3 = Color3.fromRGB(220, 228, 238),
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, utilityCard)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 18),
+        Font = Enum.Font.Gotham,
+        Text = "Local performance readout  •  press F6 to hide/show",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, utilityCard)
+
+    local function hudToggle(label, x, getter, setter)
+        local button = make("TextButton", {
+            Position = UDim2.fromOffset(x, 76),
+            Size = UDim2.fromOffset(150, 34),
+            BackgroundColor3 = Color3.fromRGB(43, 50, 60),
+            Text = label .. "  [ON]",
+            TextColor3 = Color3.fromRGB(241, 244, 248),
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            BorderSizePixel = 0,
+        }, utilityCard)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+        local function refresh()
+            local enabled = getter()
+            button.Text = label .. (enabled and "  [ON]" or "  [OFF]")
+            button.BackgroundColor3 = enabled and Color3.fromRGB(73, 86, 101) or Color3.fromRGB(34, 37, 43)
+        end
+        button.Activated:Connect(function()
+            setter(not getter())
+            refresh()
+        end)
+        refresh()
+    end
+
+    hudToggle("FPS", 16, function() return showFps end, function(v) showFps = v end)
+    hudToggle("PING", 180, function() return showPing end, function(v) showPing = v end)
+    hudToggle("CLOCK", 344, function() return showClock end, function(v) showClock = v end)
+
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 133),
+        Size = UDim2.new(1, -32, 0, 34),
+        Font = Enum.Font.Gotham,
+        Text = "F6  •  Toggle HUD     |     Values are client-side estimates",
+        TextColor3 = Color3.fromRGB(143, 153, 167),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, utilityCard)
+
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if processed or UserInputService:GetFocusedTextBox() then return end
+        if input.KeyCode == Enum.KeyCode.F6 then
+            hudEnabled = not hudEnabled
+            hud.Visible = hudEnabled
+        end
+    end)
+
+    RunService.RenderStepped:Connect(function(dt)
+        frameCount += 1
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        currentFps = math.floor(frameCount / math.max(elapsed, 0.001) + 0.5)
+        frameCount, elapsed = 0, 0
+
+        local parts = {}
+        if showFps then table.insert(parts, "FPS  " .. tostring(currentFps)) end
+        if showPing then
+            local pingMs = 0
+            local ok, ping = pcall(function() return player:GetNetworkPing() end)
+            if ok and type(ping) == "number" then pingMs = math.floor(ping * 1000 + 0.5) end
+            table.insert(parts, "PING  " .. tostring(pingMs) .. " ms")
+        end
+        if showClock then table.insert(parts, os.date("%H:%M:%S")) end
+        hudText.Text = #parts > 0 and table.concat(parts, "\\n") or "HUD METRICS OFF"
+        hud.Visible = hudEnabled
+    end)
+end
+
 -- GHOST GLOBAL UI POLISH // visual-only pass; does not alter feature behavior.
 do
     local TweenService = game:GetService("TweenService")
