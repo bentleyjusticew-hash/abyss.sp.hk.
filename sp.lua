@@ -440,6 +440,8 @@ end)
 -- THRAGG FLY // integrated into the main Abyss panel.
 -- Automatically detects R6/R15 and adapts the flight pose.
 local flySpeed = 75
+local flyHandling = "BALANCED"
+local flyBoostMultiplier = 2.35
 local flying = false
 local flyCharacter, flyHumanoid, flyRoot, flyAttachment, flyVelocity, flyOrientation
 local flyRig = "Unknown"
@@ -517,6 +519,41 @@ local flyStatusLabel = make("TextLabel", {
     Text = "STATUS: STANDBY",
     TextColor3 = Color3.fromRGB(175, 180, 190),
     TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, panel)
+
+local flyHandlingButton = make("TextButton", {
+    Position = UDim2.fromOffset(16, 368),
+    Size = UDim2.fromOffset(170, 29),
+    BackgroundColor3 = Color3.fromRGB(30, 14, 18),
+    Text = "HANDLING: BALANCED",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, flyHandlingButton)
+
+local flyBoostButton = make("TextButton", {
+    Position = UDim2.fromOffset(196, 368),
+    Size = UDim2.fromOffset(170, 29),
+    BackgroundColor3 = Color3.fromRGB(30, 14, 18),
+    Text = "BOOST: 2.35X",
+    TextColor3 = Color3.new(1, 1, 1),
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    BorderSizePixel = 0,
+}, panel)
+make("UICorner", {CornerRadius = UDim.new(0, 6)}, flyBoostButton)
+
+local flyHintLabel = make("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.fromOffset(16, 402),
+    Size = UDim2.new(1, -32, 0, 18),
+    Font = Enum.Font.Gotham,
+    Text = "WASD MOVE  •  SPACE UP  •  LEFT CTRL DOWN  •  X BRAKE  •  SHIFT BOOST",
+    TextColor3 = Color3.fromRGB(155, 165, 180),
+    TextSize = 9,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, panel)
 
@@ -852,12 +889,16 @@ local function startThraggFly()
 
         direction += Vector3.new(0, vertical, 0)
         if direction.Magnitude > 1 then direction = direction.Unit end
-        local maxSpeed = flySpeed * (boostHeld and 2.35 or 1)
-        local desiredVelocity = direction * maxSpeed
+        local braking = UserInputService:IsKeyDown(Enum.KeyCode.X)
+        local maxSpeed = flySpeed * (boostHeld and flyBoostMultiplier or 1)
+        local desiredVelocity = braking and Vector3.zero or direction * maxSpeed
 
-        -- Frame-rate-independent acceleration and firm braking.
+        -- Frame-rate-independent acceleration with a selectable handling profile.
         local moving = direction.Magnitude > 0.01
-        local acceleration = boostHeld and 8 or (moving and 13 or 17)
+        local agile = flyHandling == "AGILE"
+        local acceleration = braking and 32
+            or (boostHeld and (agile and 15 or 9)
+            or (moving and (agile and 20 or 13) or (agile and 25 or 17)))
         local alpha = 1 - math.exp(-acceleration * deltaTime)
         flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity, alpha)
         flyVelocity.VectorVelocity = flyCurrentVelocity
@@ -867,7 +908,7 @@ local function startThraggFly()
         -- Keep firing while the player sustains supersonic boost, not just on entry.
         if nowSupersonic then makeSonicBoom() end
         flySupersonic = nowSupersonic
-        local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, 2.35)
+        local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, flyBoostMultiplier)
         local targetFov = normalFov + (boostHeld and 24 or 0) + math.max(0, speedRatio - 1) * 7
         camera.FieldOfView += (targetFov - camera.FieldOfView) * (1 - math.exp(-7 * deltaTime))
 
@@ -888,7 +929,7 @@ local function startThraggFly()
         local poseResponse = 1 - math.exp(-8.5 * deltaTime)
         flyLean += (desiredLean - flyLean) * poseResponse
         flyBank += (desiredBank - flyBank) * poseResponse
-        local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
+        local status = braking and "BRAKING" or (boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING"))
         flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)
     end)
 end
@@ -917,6 +958,19 @@ end)
 flyFaster.Activated:Connect(function()
     flySpeed = math.min(150, flySpeed + 10)
     flySpeedLabel.Text = "FLIGHT SPEED: " .. flySpeed
+end)
+
+flyHandlingButton.Activated:Connect(function()
+    flyHandling = flyHandling == "BALANCED" and "AGILE" or "BALANCED"
+    flyHandlingButton.Text = "HANDLING: " .. flyHandling
+    flyHandlingButton.BackgroundColor3 = flyHandling == "AGILE"
+        and Color3.fromRGB(76, 48, 24) or Color3.fromRGB(30, 14, 18)
+end)
+
+flyBoostButton.Activated:Connect(function()
+    flyBoostMultiplier = flyBoostMultiplier >= 2.8 and 1.8
+        or (flyBoostMultiplier >= 2.3 and 2.8 or 2.35)
+    flyBoostButton.Text = string.format("BOOST: %.2fX", flyBoostMultiplier)
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
@@ -1026,6 +1080,8 @@ local addedPlayers = {}
 local espShowDistance = true
 local espShowHighlight = true
 local ESP_MAX_DISTANCE = 600
+local espRangeSteps = {250, 400, 600}
+local espRangeIndex = 3
 local espUpdateClock = 0
 
 local espHeader = make("TextLabel", {
@@ -1059,6 +1115,7 @@ end
 local espToggle = makeEspOption("ESP  •  OFF", 16, 670)
 local espDistanceButton = makeEspOption("DISTANCE  •  ON", 196, 670)
 local espHighlightButton = makeEspOption("HIGHLIGHT  •  ON", 16, 706)
+local espRangeButton = makeEspOption("RANGE  •  600", 196, 706)
 
 local function setEspOption(button, label, enabled)
     button.Text = label .. (enabled and "  •  ON" or "  •  OFF")
@@ -1231,6 +1288,12 @@ espHighlightButton.Activated:Connect(function()
     end
 end)
 
+espRangeButton.Activated:Connect(function()
+    espRangeIndex = (espRangeIndex % #espRangeSteps) + 1
+    ESP_MAX_DISTANCE = espRangeSteps[espRangeIndex]
+    espRangeButton.Text = "RANGE  •  " .. tostring(ESP_MAX_DISTANCE)
+end)
+
 Players.PlayerAdded:Connect(function(target)
     target.CharacterAdded:Connect(function()
         task.wait(0.35)
@@ -1291,8 +1354,9 @@ RunService.Heartbeat:Connect(function(dt)
             local addedMark = addedPlayers[target] and "  ★ ADDED" or ""
             local teamName = target.Team and target.Team.Name or "PLAYER"
             local distanceText = espShowDistance and string.format("  •  %d studs", math.floor(distance + 0.5)) or ""
+            local healthText = humanoid and string.format("  •  %d/%d HP", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth)) or ""
             objects.name.Text = target.DisplayName .. addedMark
-            objects.info.Text = teamName .. distanceText
+            objects.info.Text = teamName .. healthText .. distanceText
         end
     end
 end)
