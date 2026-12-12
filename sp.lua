@@ -1066,6 +1066,7 @@ local function clearEsp(target)
     local objects = espObjects[target]
     if not objects then return end
     if objects.highlight then objects.highlight:Destroy() end
+    if objects.bounds then objects.bounds:Destroy() end
     if objects.billboard then objects.billboard:Destroy() end
     espObjects[target] = nil
 end
@@ -1103,10 +1104,26 @@ local function addEsp(target)
     highlight.Enabled = espShowHighlight
     highlight.Parent = character
 
+    local root = character:FindFirstChild("HumanoidRootPart")
+    local bounds = nil
+    if root then
+        bounds = Instance.new("BoxHandleAdornment")
+        bounds.Name = "GhostPlayerBounds"
+        bounds.Adornee = root
+        bounds.AlwaysOnTop = false
+        bounds.ZIndex = 2
+        bounds.Transparency = 0.28
+        bounds.Color3 = tint
+        local boundsCFrame, boundsSize = character:GetBoundingBox()
+        bounds.CFrame = root.CFrame:ToObjectSpace(boundsCFrame)
+        bounds.Size = boundsSize + Vector3.new(0.12, 0.12, 0.12)
+        bounds.Parent = root
+    end
+
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "GhostPlayerCard"
     billboard.Adornee = head
-    billboard.Size = UDim2.fromOffset(208, 48)
+    billboard.Size = UDim2.fromOffset(208, 58)
     billboard.StudsOffset = Vector3.new(0, 3.15, 0)
     billboard.AlwaysOnTop = false
     billboard.MaxDistance = ESP_MAX_DISTANCE
@@ -1130,8 +1147,8 @@ local function addEsp(target)
     local nameLabel = Instance.new("TextLabel")
     nameLabel.Name = "Name"
     nameLabel.BackgroundTransparency = 1
-    nameLabel.Position = UDim2.fromOffset(9, 5)
-    nameLabel.Size = UDim2.new(1, -18, 0, 19)
+    nameLabel.Position = UDim2.fromOffset(9, 4)
+    nameLabel.Size = UDim2.new(1, -18, 0, 18)
     nameLabel.Font = Enum.Font.GothamBold
     nameLabel.Text = target.DisplayName
     nameLabel.TextColor3 = Color3.fromRGB(245, 248, 255)
@@ -1143,8 +1160,8 @@ local function addEsp(target)
     local infoLabel = Instance.new("TextLabel")
     infoLabel.Name = "Info"
     infoLabel.BackgroundTransparency = 1
-    infoLabel.Position = UDim2.fromOffset(9, 25)
-    infoLabel.Size = UDim2.new(1, -18, 0, 14)
+    infoLabel.Position = UDim2.fromOffset(9, 22)
+    infoLabel.Size = UDim2.new(1, -18, 0, 13)
     infoLabel.Font = Enum.Font.GothamMedium
     infoLabel.Text = "PLAYER"
     infoLabel.TextColor3 = Color3.fromRGB(180, 193, 211)
@@ -1152,9 +1169,26 @@ local function addEsp(target)
     infoLabel.TextXAlignment = Enum.TextXAlignment.Left
     infoLabel.Parent = card
 
+    local healthTrack = Instance.new("Frame")
+    healthTrack.Name = "HealthTrack"
+    healthTrack.Position = UDim2.fromOffset(9, 43)
+    healthTrack.Size = UDim2.new(1, -18, 0, 6)
+    healthTrack.BackgroundColor3 = Color3.fromRGB(48, 51, 59)
+    healthTrack.BorderSizePixel = 0
+    healthTrack.Parent = card
+    Instance.new("UICorner", healthTrack).CornerRadius = UDim.new(1, 0)
+    local healthFill = Instance.new("Frame")
+    healthFill.Name = "HealthFill"
+    healthFill.Size = UDim2.fromScale(1, 1)
+    healthFill.BackgroundColor3 = Color3.fromRGB(74, 205, 132)
+    healthFill.BorderSizePixel = 0
+    healthFill.Parent = healthTrack
+    Instance.new("UICorner", healthFill).CornerRadius = UDim.new(1, 0)
+
     espObjects[target] = {
-        highlight = highlight, billboard = billboard, card = card,
-        name = nameLabel, info = infoLabel, stroke = stroke, character = character,
+        highlight = highlight, bounds = bounds, billboard = billboard, card = card,
+        name = nameLabel, info = infoLabel, stroke = stroke,
+        healthFill = healthFill, character = character,
     }
 end
 
@@ -1236,6 +1270,20 @@ RunService.Heartbeat:Connect(function(dt)
             objects.highlight.OutlineColor = tint:Lerp(Color3.new(1, 1, 1), 0.48)
             objects.highlight.Enabled = espShowHighlight
             objects.stroke.Color = tint
+            if objects.bounds and objects.bounds.Parent then
+                objects.bounds.Color3 = tint
+                local boxCFrame, boxSize = character:GetBoundingBox()
+                objects.bounds.CFrame = root.CFrame:ToObjectSpace(boxCFrame)
+                objects.bounds.Size = boxSize + Vector3.new(0.12, 0.12, 0.12)
+            end
+            local humanoid = character:FindFirstChildOfClass("Humanoid")
+            if humanoid and objects.healthFill then
+                local healthRatio = math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1)
+                objects.healthFill.Size = UDim2.new(healthRatio, 0, 1, 0)
+                objects.healthFill.BackgroundColor3 =
+                    healthRatio > 0.6 and Color3.fromRGB(74, 205, 132)
+                    or (healthRatio > 0.3 and Color3.fromRGB(235, 183, 74) or Color3.fromRGB(220, 75, 82))
+            end
 
             local addedMark = addedPlayers[target] and "  ★ ADDED" or ""
             local teamName = target.Team and target.Team.Name or "PLAYER"
