@@ -3109,21 +3109,53 @@ local function findBestTrainingTarget(camera)
     return bestPart
 end
 
+-- Clear stale bindings first so restarting the LocalScript in Studio cannot
+-- leave duplicate render callbacks behind.
+pcall(function() RunService:UnbindFromRenderStep("GhostAimAssist") end)
+pcall(function() RunService:UnbindFromRenderStep("GhostAimRingPosition") end)
+
 RunService:BindToRenderStep("GhostAimAssist", Enum.RenderPriority.Camera.Value + 1, function(dt)
-    if not aimAssistEnabled or not aimAssistHolding then aimAssistTarget = nil; return end
+    if not aimAssistEnabled or not aimAssistHolding then
+        aimAssistTarget = nil
+        return
+    end
+
     aimAssistClock += dt
     if aimAssistClock < 0.035 then return end
     aimAssistClock = 0
+
     local camera = workspace.CurrentCamera
     if not camera then return end
-    aimAssistTarget = findBestTrainingTarget(camera)
+
+    -- A character can respawn while the assist is enabled; skip safely until
+    -- the local character exists rather than passing a nil filter to Raycast.
+    if not player.Character then
+        aimAssistTarget = nil
+        aimStatus.Text = "STATUS: WAITING FOR CHARACTER"
+        return
+    end
+
+    local ok, targetOrError = pcall(findBestTrainingTarget, camera)
+    if not ok then
+        aimAssistTarget = nil
+        aimStatus.Text = "STATUS: AIM ASSIST ERROR"
+        warn("[GhostAimAssist] Target scan failed:", targetOrError)
+        return
+    end
+
+    aimAssistTarget = targetOrError
     if not aimAssistTarget or not aimAssistTarget.Parent then
         aimStatus.Text = "STATUS: NO VISIBLE TARGET"
         return
     end
+
     local desired = CFrame.lookAt(camera.CFrame.Position, aimAssistTarget.Position)
     local alpha = 1 - math.pow(1 - aimAssistSmoothness, dt * 60)
     camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(alpha, 0, 0.45))
     aimStatus.Text = "STATUS: TRACKING TARGET"
 end)
-RunService:BindToRenderStep("GhostAimRingPosition", Enum.RenderPriority.Last.Value, updateAimRing)
+
+RunService:BindToRenderStep("GhostAimRingPosition", Enum.RenderPriority.Last.Value, function()
+    local ok, err = pcall(updateAimRing)
+    if not ok then warn("[GhostAimAssist] FOV ring update failed:", err) end
+end)
