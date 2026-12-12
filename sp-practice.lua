@@ -2932,10 +2932,9 @@ themeNav.BackgroundColor3 = ghostThemes[selectedTheme].surface
 close.BackgroundColor3 = Color3.fromRGB(48, 54, 64)
 close.TextColor3 = Color3.fromRGB(242, 246, 252)
 
--- GHOST AIM ASSIST // fair target-practice helper for NPCs in your own experience.
--- Only Models in workspace.TrainingTargets are eligible. Each needs a living
--- Humanoid and HumanoidRootPart. Requires line of sight and right-mouse hold.
--- Other Players are never selected; no auto-fire or through-wall tracking.
+-- GHOST AIM ASSIST // shared, fair in-game helper for your own experience.
+-- Living opponents and training NPCs can be selected. Requires line of sight
+-- and right-mouse hold. Teammates are excluded; no auto-fire or wall tracking.
 local aimAssistEnabled, aimAssistHolding = false, false
 local aimAssistRadius, aimAssistSmoothness, aimAssistMaxDistance = 110, 0.14, 300
 local aimAssistClock, aimAssistTarget = 0, nil
@@ -2950,7 +2949,7 @@ make("UIStroke", {Color = Color3.fromRGB(110, 130, 155), Transparency = 0.28, Th
 make("TextLabel", {
     BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 10),
     Size = UDim2.new(1, -28, 0, 20), Font = Enum.Font.GothamBlack,
-    Text = "GHOST AIM ASSIST  //  TRAINING NPCs", TextColor3 = red,
+    Text = "GHOST AIM ASSIST  //  PLAYERS + NPCs", TextColor3 = red,
     TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
 }, aimCard)
 local aimToggle = make("TextButton", {
@@ -2970,7 +2969,7 @@ local aimStatus = make("TextLabel", {
 make("TextLabel", {
     BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 101),
     Size = UDim2.new(1, -28, 0, 46), Font = Enum.Font.Gotham,
-    Text = "FOV: 110 px  •  SMOOTH: 0.14\nNPC folder: workspace.TrainingTargets  •  LOS required",
+    Text = "FOV: 110 px  •  SMOOTH: 0.14\nOpponents + workspace.TrainingTargets  •  LOS required",
     TextColor3 = Color3.fromRGB(157, 171, 191), TextSize = 9,
     TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top,
@@ -3004,7 +3003,7 @@ local function setAimAssist(enabled)
     aimAssistEnabled = enabled
     aimToggle.Text = "AIM ASSIST  •  " .. (enabled and "ON" or "OFF")
     aimToggle.BackgroundColor3 = enabled and Color3.fromRGB(42, 76, 68) or Color3.fromRGB(34, 42, 54)
-    aimStatus.Text = enabled and "STATUS: READY  //  HOLD RMB TO TRACK NPC" or "STATUS: OFF  //  HOLD RMB TO TRACK"
+    aimStatus.Text = enabled and "STATUS: READY  //  HOLD RMB TO TRACK" or "STATUS: OFF  //  HOLD RMB TO TRACK"
     aimStatus.TextColor3 = enabled and Color3.fromRGB(120, 225, 178) or Color3.fromRGB(180, 193, 211)
     if not enabled then aimAssistTarget = nil end
     updateAimRing()
@@ -3037,22 +3036,43 @@ local function visibleTarget(camera, model, root)
     return part
 end
 local function findBestTrainingTarget(camera)
-    local folder = workspace:FindFirstChild("TrainingTargets")
-    if not folder then return nil end
     local viewport = camera.ViewportSize
     local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
     local bestPart, bestScore = nil, aimAssistRadius
-    for _, model in ipairs(folder:GetChildren()) do
-        if model:IsA("Model") then
-            local humanoid = model:FindFirstChildOfClass("Humanoid")
-            local root = model:FindFirstChild("HumanoidRootPart")
-            if humanoid and humanoid.Health > 0 and root then
-                local part = visibleTarget(camera, model, root)
-                if part then
-                    local point, onScreen = camera:WorldToViewportPoint(part.Position)
-                    if onScreen and point.Z > 0 then
-                        local score = (Vector2.new(point.X, point.Y) - center).Magnitude
-                        if score < bestScore then bestScore, bestPart = score, part end
+    local candidates = {}
+
+    -- All players get the same assist from this StarterPlayerScripts LocalScript.
+    -- In team-based games, teammates are excluded automatically.
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+        if otherPlayer ~= player then
+            local sameTeam = player.Team ~= nil and otherPlayer.Team == player.Team
+            if not sameTeam and otherPlayer.Character then
+                table.insert(candidates, otherPlayer.Character)
+            end
+        end
+    end
+
+    -- Training NPCs remain valid targets too.
+    local folder = workspace:FindFirstChild("TrainingTargets")
+    if folder then
+        for _, model in ipairs(folder:GetChildren()) do
+            if model:IsA("Model") then
+                table.insert(candidates, model)
+            end
+        end
+    end
+
+    for _, model in ipairs(candidates) do
+        local humanoid = model:FindFirstChildOfClass("Humanoid")
+        local root = model:FindFirstChild("HumanoidRootPart")
+        if humanoid and humanoid.Health > 0 and root then
+            local part = visibleTarget(camera, model, root)
+            if part then
+                local point, onScreen = camera:WorldToViewportPoint(part.Position)
+                if onScreen and point.Z > 0 then
+                    local score = (Vector2.new(point.X, point.Y) - center).Magnitude
+                    if score < bestScore then
+                        bestScore, bestPart = score, part
                     end
                 end
             end
@@ -3061,7 +3081,7 @@ local function findBestTrainingTarget(camera)
     return bestPart
 end
 
-RunService:BindToRenderStep("GhostTrainingAimAssist", Enum.RenderPriority.Camera.Value + 1, function(dt)
+RunService:BindToRenderStep("GhostAimAssist", Enum.RenderPriority.Camera.Value + 1, function(dt)
     if not aimAssistEnabled or not aimAssistHolding then aimAssistTarget = nil; return end
     aimAssistClock += dt
     if aimAssistClock < 0.035 then return end
@@ -3070,12 +3090,12 @@ RunService:BindToRenderStep("GhostTrainingAimAssist", Enum.RenderPriority.Camera
     if not camera then return end
     aimAssistTarget = findBestTrainingTarget(camera)
     if not aimAssistTarget or not aimAssistTarget.Parent then
-        aimStatus.Text = "STATUS: NO VISIBLE TRAINING TARGET"
+        aimStatus.Text = "STATUS: NO VISIBLE TARGET"
         return
     end
     local desired = CFrame.lookAt(camera.CFrame.Position, aimAssistTarget.Position)
     local alpha = 1 - math.pow(1 - aimAssistSmoothness, dt * 60)
     camera.CFrame = camera.CFrame:Lerp(desired, math.clamp(alpha, 0, 0.45))
-    aimStatus.Text = "STATUS: TRACKING TRAINING NPC"
+    aimStatus.Text = "STATUS: TRACKING TARGET"
 end)
 RunService:BindToRenderStep("GhostAimRingPosition", Enum.RenderPriority.Last.Value, updateAimRing)
