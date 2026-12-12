@@ -3159,11 +3159,8 @@ do
     local savedClock = game:GetService("Lighting").ClockTime
     local savedWaypoint
     local savedZoom = player.CameraMaxZoomDistance
-    local savedLighting = {
-        Ambient = lighting and lighting.Ambient,
-    }
     local lightingService = game:GetService("Lighting")
-    savedLighting = {
+    local savedLighting = {
         Ambient = lightingService.Ambient,
         OutdoorAmbient = lightingService.OutdoorAmbient,
         Brightness = lightingService.Brightness,
