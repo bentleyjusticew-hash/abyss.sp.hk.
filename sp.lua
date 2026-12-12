@@ -3985,62 +3985,193 @@ do
     end)
     refreshMotionButton()
 
-    -- UI CUSTOMIZER: scale and panel opacity; no saved data or external services.
-    local uiCard = makeCard("GhostUICustomizer", "UI CUSTOMIZER", studioY + 356, 154)
-    make("TextLabel", {
+    -- FIVE NEW UTILITIES: lighting presets, waypoint pins, screenshot mode,
+    -- accessibility, and quick character/camera actions.
+    local function studioButton(parent, label, x, y, width)
+        local button = make("TextButton", {
+            Position = UDim2.fromOffset(x, y),
+            Size = UDim2.fromOffset(width, 32),
+            BackgroundColor3 = Color3.fromRGB(43, 50, 60),
+            Text = label,
+            TextColor3 = Color3.fromRGB(241, 244, 248),
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            BorderSizePixel = 0,
+            AutoButtonColor = true,
+        }, parent)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+        return button
+    end
+
+    -- 1) LOCAL LIGHTING PRESETS
+    local Lighting = game:GetService("Lighting")
+    local originalLighting = {
+        ClockTime = Lighting.ClockTime,
+        Brightness = Lighting.Brightness,
+        GlobalShadows = Lighting.GlobalShadows,
+        Ambient = Lighting.Ambient,
+        OutdoorAmbient = Lighting.OutdoorAmbient,
+    }
+    local lightingCard = makeCard("GhostLightingPresets", "WORLD LIGHTING PRESETS", studioY + 356, 104)
+    local lightingStatus = make("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(16, 39),
-        Size = UDim2.new(1, -32, 0, 16),
+        Size = UDim2.new(1, -32, 0, 14),
         Font = Enum.Font.Gotham,
-        Text = "ADJUST THE MAIN WINDOW",
+        Text = "LOCAL VIEW ONLY  •  DOES NOT CHANGE THE SERVER",
         TextColor3 = Color3.fromRGB(153, 164, 179),
         TextSize = 9,
         TextXAlignment = Enum.TextXAlignment.Left,
-    }, uiCard)
-    local scaleReadout = make("TextLabel", {
-        BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 64),
-        Size = UDim2.fromOffset(120, 28),
-        Font = Enum.Font.GothamBold,
-        Text = "UI SCALE  100%",
-        TextColor3 = Color3.fromRGB(226, 233, 241),
-        TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, uiCard)
-    local scaleDown = studioButton(uiCard, "−", 145, 61, 52)
-    local scaleUp = studioButton(uiCard, "+", 203, 61, 52)
-    local opacityLabel = make("TextLabel", {
-        BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(16, 105),
-        Size = UDim2.fromOffset(120, 25),
-        Font = Enum.Font.GothamBold,
-        Text = "PANEL OPACITY",
-        TextColor3 = Color3.fromRGB(226, 233, 241),
-        TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, uiCard)
-    local opacityButton = studioButton(uiCard, "20%", 145, 101, 110)
-    local opacitySteps = {0, 0.08, 0.16, 0.24, 0.32}
-    local opacityIndex = 2
-    local function refreshScale()
-        updatePanelScale()
-        scaleReadout.Text = "UI SCALE  " .. tostring(math.floor(ghostUserScale * 100 + 0.5)) .. "%"
+    }, lightingCard)
+    local function lightingPreset(mode)
+        if mode == "DAY" then
+            Lighting.ClockTime, Lighting.Brightness, Lighting.GlobalShadows = 14, 2, true
+            Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(120, 120, 120), Color3.fromRGB(140, 140, 140)
+        elseif mode == "NIGHT" then
+            Lighting.ClockTime, Lighting.Brightness, Lighting.GlobalShadows = 0, 1, true
+            Lighting.Ambient, Lighting.OutdoorAmbient = Color3.fromRGB(45, 48, 62), Color3.fromRGB(55, 58, 72)
+        else
+            for property, value in pairs(originalLighting) do Lighting[property] = value end
+        end
+        lightingStatus.Text = "ACTIVE PRESET  •  " .. mode .. "  •  LOCAL VIEW"
     end
-    scaleDown.Activated:Connect(function()
-        ghostUserScale = math.max(0.75, math.floor((ghostUserScale - 0.05) * 100 + 0.5) / 100)
-        refreshScale()
+    studioButton(lightingCard, "DAY", 16, 62, 145).Activated:Connect(function() lightingPreset("DAY") end)
+    studioButton(lightingCard, "NIGHT", 174, 62, 145).Activated:Connect(function() lightingPreset("NIGHT") end)
+    studioButton(lightingCard, "RESTORE", 332, 62, 162).Activated:Connect(function() lightingPreset("RESTORE") end)
+
+    -- 2) PERSONAL WAYPOINT PINS (markers only; no player tracking or teleport).
+    local waypointCard = makeCard("GhostWaypointPins", "PERSONAL WAYPOINT PINS", studioY + 472, 112)
+    local waypointStatus = make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = "0 / 5 SAVED  •  MARK YOUR CURRENT LOCATION",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, waypointCard)
+    local waypointFolder = Instance.new("Folder")
+    waypointFolder.Name = "GhostLocalWaypoints"
+    waypointFolder.Parent = workspace
+    local waypoints = {}
+    local function refreshWaypoints()
+        waypointStatus.Text = tostring(#waypoints) .. " / 5 SAVED  •  LOCAL MAP MARKERS"
+    end
+    studioButton(waypointCard, "MARK LOCATION", 16, 64, 220).Activated:Connect(function()
+        if #waypoints >= 5 then waypointStatus.Text = "LIMIT REACHED  •  CLEAR A PIN FIRST" return end
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if not root then waypointStatus.Text = "CHARACTER NOT READY" return end
+        local index = #waypoints + 1
+        local marker = Instance.new("Part")
+        marker.Name = "Waypoint" .. index
+        marker.Anchored, marker.CanCollide, marker.CanTouch, marker.CanQuery = true, false, false, false
+        marker.Transparency = 1
+        marker.Size = Vector3.new(1, 1, 1)
+        marker.CFrame = CFrame.new(root.Position + Vector3.new(0, 3, 0))
+        marker.Parent = waypointFolder
+        local billboard = Instance.new("BillboardGui")
+        billboard.Size = UDim2.fromOffset(150, 34)
+        billboard.StudsOffset = Vector3.new(0, 2, 0)
+        billboard.AlwaysOnTop = false
+        billboard.Parent = marker
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.fromScale(1, 1)
+        label.BackgroundColor3 = Color3.fromRGB(15, 19, 25)
+        label.BackgroundTransparency = 0.15
+        label.TextColor3 = Color3.fromRGB(225, 234, 245)
+        label.Font = Enum.Font.GothamBold
+        label.TextSize = 11
+        label.Text = "PIN " .. index
+        label.Parent = billboard
+        Instance.new("UICorner", label).CornerRadius = UDim.new(0, 6)
+        table.insert(waypoints, marker)
+        refreshWaypoints()
     end)
-    scaleUp.Activated:Connect(function()
-        ghostUserScale = math.min(1.15, math.floor((ghostUserScale + 0.05) * 100 + 0.5) / 100)
-        refreshScale()
-    end)
-    opacityButton.Activated:Connect(function()
-        opacityIndex = opacityIndex % #opacitySteps + 1
-        panel.BackgroundTransparency = opacitySteps[opacityIndex]
-        opacityButton.Text = tostring(math.floor(opacitySteps[opacityIndex] * 100 + 0.5)) .. "%"
+    studioButton(waypointCard, "CLEAR PINS", 250, 64, 244).Activated:Connect(function()
+        for _, marker in ipairs(waypoints) do marker:Destroy() end
+        table.clear(waypoints)
+        refreshWaypoints()
     end)
 
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 2530)
+    -- 3) SCREENSHOT MODE, toggleable even while the Ghost GUI is hidden.
+    local screenshotCard = makeCard("GhostScreenshotMode", "SCREENSHOT MODE", studioY + 596, 100)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = "HIDES GHOST UI FOR CLEAN SCREENSHOTS  •  F8 TO RESTORE",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, screenshotCard)
+    local screenshotButton = studioButton(screenshotCard, "ENABLE SCREENSHOT MODE  [F8]", 16, 61, 478)
+    local screenshotMode = false
+    local function setScreenshotMode(enabled)
+        screenshotMode = enabled
+        gui.Enabled = not enabled
+        screenshotButton.Text = enabled and "SCREENSHOT MODE ACTIVE  [F8 TO RESTORE]" or "ENABLE SCREENSHOT MODE  [F8]"
+    end
+    screenshotButton.Activated:Connect(function() setScreenshotMode(not screenshotMode) end)
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if not processed and input.KeyCode == Enum.KeyCode.F8 then
+            setScreenshotMode(not screenshotMode)
+        end
+    end)
+
+    -- 4) ACCESSIBILITY / REDUCED MOTION.
+    local accessCard = makeCard("GhostAccessibility", "ACCESSIBILITY", studioY + 708, 100)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = "REDUCE CAMERA MOVEMENT EFFECTS",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, accessCard)
+    local reducedMotion = false
+    local reducedMotionButton = studioButton(accessCard, "REDUCED MOTION: OFF", 16, 61, 478)
+    reducedMotionButton.Activated:Connect(function()
+        reducedMotion = not reducedMotion
+        enhancements.cameraEffects = not reducedMotion
+        reducedMotionButton.Text = "REDUCED MOTION: " .. (reducedMotion and "ON" or "OFF")
+        reducedMotionButton.BackgroundColor3 = reducedMotion and Color3.fromRGB(73, 86, 101) or Color3.fromRGB(43, 50, 60)
+    end)
+
+    -- 5) QUICK ACTIONS.
+    local quickCard = makeCard("GhostQuickActions", "QUICK ACTIONS", studioY + 820, 100)
+    make("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 39),
+        Size = UDim2.new(1, -32, 0, 14),
+        Font = Enum.Font.Gotham,
+        Text = "RESET YOUR CAMERA OR RESPAWN YOUR CHARACTER",
+        TextColor3 = Color3.fromRGB(153, 164, 179),
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, quickCard)
+    studioButton(quickCard, "RESET CAMERA", 16, 61, 220).Activated:Connect(function()
+        local camera = workspace.CurrentCamera
+        if camera then
+            camera.FieldOfView = 70
+            camera.CameraType = Enum.CameraType.Custom
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if humanoid then camera.CameraSubject = humanoid end
+        end
+        enhancements.fov = 70
+    end)
+    studioButton(quickCard, "RESPAWN", 250, 61, 244).Activated:Connect(function()
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid.Health = 0 end
+    end)
+
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 2860)
 end
 
 -- GHOST GLOBAL UI POLISH // visual-only pass; does not alter feature behavior.
