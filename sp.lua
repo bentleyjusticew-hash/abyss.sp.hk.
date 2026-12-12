@@ -3625,9 +3625,9 @@ do
 
     local hud = make("Frame", {
         Name = "GhostSessionHUD",
-        AnchorPoint = Vector2.new(0.5, 0),
-        -- Centered below Roblox's top bar/player controls so they cannot cover it.
-        Position = UDim2.new(0.5, 0, 0, 48),
+        AnchorPoint = Vector2.new(0, 0),
+        -- Left side, safely below Roblox's top bar and core GUI.
+        Position = UDim2.new(0, 14, 0, 82),
         Size = UDim2.fromOffset(224, 76),
         BackgroundColor3 = Color3.fromRGB(9, 11, 15),
         BackgroundTransparency = 0.12,
