@@ -3408,3 +3408,161 @@ do
     end)
     scrollBody.CanvasSize = UDim2.fromOffset(1100, 1910)
 end
+
+
+-- GHOST AIM ASSIST // opt-in camera mechanic for this experience.
+-- Default key: K. Uses each character's actual Head part (R6/R15/scaled rigs).
+do
+    local aimEnabled = false
+    local aimPower = 100
+    local aimRadius = 140
+    local aimTarget = nil
+    local aimFrame = make("Frame", {
+        Name = "AimAssistPanel",
+        Position = UDim2.fromOffset(570, 540),
+        Size = UDim2.fromOffset(510, 224),
+        BackgroundColor3 = Color3.fromRGB(18, 19, 23),
+        BackgroundTransparency = 0.06,
+        BorderSizePixel = 0,
+    }, scrollBody)
+    make("UICorner", {CornerRadius = UDim.new(0, 9)}, aimFrame)
+    make("UIStroke", {Color = Color3.fromRGB(74, 25, 35), Transparency = 0.2, Thickness = 1}, aimFrame)
+
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10),
+        Size = UDim2.fromOffset(300, 24), Font = Enum.Font.GothamBlack,
+        Text = "AIM ASSIST", TextColor3 = red, TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, aimFrame)
+
+    local aimToggle = make("TextButton", {
+        Position = UDim2.new(1, -126, 0, 9), Size = UDim2.fromOffset(110, 28),
+        BackgroundColor3 = Color3.fromRGB(55, 58, 65), Text = "OFF  [K]",
+        TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold,
+        TextSize = 10, BorderSizePixel = 0, AutoButtonColor = true,
+    }, aimFrame)
+    make("UICorner", {CornerRadius = UDim.new(0, 6)}, aimToggle)
+
+    local aimStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 43),
+        Size = UDim2.new(1, -32, 0, 18), Font = Enum.Font.Gotham,
+        Text = "DISABLED  •  Press K to toggle",
+        TextColor3 = Color3.fromRGB(170, 176, 186), TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, aimFrame)
+
+    local function makeAimSlider(y, labelText, initial, maxValue, suffix, changed)
+        local label = make("TextLabel", {
+            BackgroundTransparency = 1, Position = UDim2.fromOffset(16, y),
+            Size = UDim2.fromOffset(250, 18), Font = Enum.Font.GothamBold,
+            Text = labelText, TextColor3 = Color3.fromRGB(220, 224, 232),
+            TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+        }, aimFrame)
+        local valueLabel = make("TextLabel", {
+            BackgroundTransparency = 1, Position = UDim2.new(1, -70, 0, y),
+            Size = UDim2.fromOffset(54, 18), Font = Enum.Font.GothamBold,
+            Text = tostring(initial) .. suffix, TextColor3 = red, TextSize = 10,
+            TextXAlignment = Enum.TextXAlignment.Right,
+        }, aimFrame)
+        local track = make("TextButton", {
+            Position = UDim2.fromOffset(16, y + 23), Size = UDim2.new(1, -32, 0, 9),
+            BackgroundColor3 = Color3.fromRGB(49, 51, 58), Text = "",
+            BorderSizePixel = 0, AutoButtonColor = false,
+        }, aimFrame)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
+        local fill = make("Frame", {
+            Size = UDim2.new(initial / maxValue, 0, 1, 0),
+            BackgroundColor3 = red, BorderSizePixel = 0,
+        }, track)
+        make("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
+        local draggingSlider = false
+        local function setFromX(x)
+            local width = math.max(1, track.AbsoluteSize.X)
+            local alpha = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
+            local value = math.floor(alpha * maxValue + 0.5)
+            fill.Size = UDim2.new(value / maxValue, 0, 1, 0)
+            valueLabel.Text = tostring(value) .. suffix
+            changed(value)
+        end
+        track.Activated:Connect(function()
+            setFromX(UserInputService:GetMouseLocation().X)
+        end)
+        track.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                draggingSlider = true
+                setFromX(input.Position.X)
+            end
+        end)
+        UserInputService.InputChanged:Connect(function(input)
+            if draggingSlider and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                setFromX(input.Position.X)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                draggingSlider = false
+            end
+        end)
+    end
+
+    local function setAimEnabled(value)
+        aimEnabled = value
+        aimToggle.Text = aimEnabled and "ON  [K]" or "OFF  [K]"
+        aimToggle.BackgroundColor3 = aimEnabled and Color3.fromRGB(110, 11, 23) or Color3.fromRGB(55, 58, 65)
+        aimStatus.Text = aimEnabled and "ACTIVE  •  Nearest head inside radius" or "DISABLED  •  Press K to toggle"
+        if not aimEnabled then aimTarget = nil end
+    end
+    aimToggle.Activated:Connect(function() setAimEnabled(not aimEnabled) end)
+
+    makeAimSlider(73, "ASSIST POWER", aimPower, 100, "%", function(value)
+        aimPower = value
+    end)
+    makeAimSlider(126, "LOCK RADIUS", aimRadius, 400, " px", function(value)
+        aimRadius = math.max(10, value)
+    end)
+
+    local targetLabel = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 181),
+        Size = UDim2.new(1, -32, 0, 18), Font = Enum.Font.Gotham,
+        Text = "TARGET  •  NONE", TextColor3 = Color3.fromRGB(170, 176, 186),
+        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, aimFrame)
+
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if processed or UserInputService:GetFocusedTextBox() then return end
+        if input.KeyCode == Enum.KeyCode.K then
+            setAimEnabled(not aimEnabled)
+        end
+    end)
+
+    RunService.RenderStepped:Connect(function()
+        if not aimEnabled then return end
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local center = camera.ViewportSize / 2
+        local bestHead, bestPlayer, bestDistance = nil, nil, aimRadius
+        for _, candidate in ipairs(Players:GetPlayers()) do
+            if candidate ~= player and (not player.Team or candidate.Team ~= player.Team) then
+                local character = candidate.Character
+                local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                local head = character and character:FindFirstChild("Head")
+                if humanoid and humanoid.Health > 0 and head and head:IsA("BasePart") then
+                    local screenPoint, onScreen = camera:WorldToViewportPoint(head.Position)
+                    if onScreen and screenPoint.Z > 0 then
+                        local distance = (Vector2.new(screenPoint.X, screenPoint.Y) - center).Magnitude
+                        if distance < bestDistance then
+                            bestDistance, bestHead, bestPlayer = distance, head, candidate
+                        end
+                    end
+                end
+            end
+        end
+        aimTarget = bestPlayer
+        if bestHead and aimPower > 0 then
+            local desired = CFrame.lookAt(camera.CFrame.Position, bestHead.Position)
+            local alpha = aimPower >= 100 and 1 or math.clamp(aimPower / 100 * 0.35, 0, 0.35)
+            camera.CFrame = camera.CFrame:Lerp(desired, alpha)
+        end
+        targetLabel.Text = "TARGET  •  " .. (bestPlayer and bestPlayer.DisplayName or "NONE")
+    end)
+end
