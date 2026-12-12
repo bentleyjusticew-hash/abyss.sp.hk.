@@ -8,9 +8,6 @@
     For secure game-wide admin controls, validate requests on the server.
 ]]
 
--- Catch startup runtime errors and show them on-screen for Studio debugging.
-local __ghostStartupOk, __ghostStartupError = xpcall(function()
-
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -59,7 +56,7 @@ local panel = make("Frame", {
     Position = UDim2.new(0.5, -560, 0.5, -350),
     BackgroundColor3 = Color3.fromRGB(5, 5, 7),
     BorderSizePixel = 0,
-    Visible = true,
+    Visible = false,
 }, gui)
 make("UICorner", {CornerRadius = UDim.new(0, 10)}, panel)
 make("UIStroke", {Color = red, Thickness = 1.6, Transparency = 0.08}, panel)
@@ -266,13 +263,9 @@ make("UICorner", {CornerRadius = UDim.new(0, 6)}, toggleTip)
 make("UIStroke", {Color = Color3.fromRGB(90, 20, 30), Thickness = 1}, toggleTip)
 
 local function setOpen(open)
-    gui.Enabled = true
     panel.Visible = open
     toggleTip.Visible = not open
 end
-
--- Open the full interface on startup; the floating ◈ button can hide/show it later.
-setOpen(true)
 
 toggle.Activated:Connect(function()
     setOpen(not panel.Visible)
@@ -447,8 +440,6 @@ end)
 -- THRAGG FLY // integrated into the main Abyss panel.
 -- Automatically detects R6/R15 and adapts the flight pose.
 local flySpeed = 75
-local flyHandling = "BALANCED"
-local flyBoostMultiplier = 2.35
 local flying = false
 local flyCharacter, flyHumanoid, flyRoot, flyAttachment, flyVelocity, flyOrientation
 local flyRig = "Unknown"
@@ -526,41 +517,6 @@ local flyStatusLabel = make("TextLabel", {
     Text = "STATUS: STANDBY",
     TextColor3 = Color3.fromRGB(175, 180, 190),
     TextSize = 10,
-    TextXAlignment = Enum.TextXAlignment.Left,
-}, panel)
-
-local flyHandlingButton = make("TextButton", {
-    Position = UDim2.fromOffset(16, 368),
-    Size = UDim2.fromOffset(170, 29),
-    BackgroundColor3 = Color3.fromRGB(30, 14, 18),
-    Text = "HANDLING: BALANCED",
-    TextColor3 = Color3.new(1, 1, 1),
-    Font = Enum.Font.GothamBold,
-    TextSize = 10,
-    BorderSizePixel = 0,
-}, panel)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, flyHandlingButton)
-
-local flyBoostButton = make("TextButton", {
-    Position = UDim2.fromOffset(196, 368),
-    Size = UDim2.fromOffset(170, 29),
-    BackgroundColor3 = Color3.fromRGB(30, 14, 18),
-    Text = "BOOST: 2.35X",
-    TextColor3 = Color3.new(1, 1, 1),
-    Font = Enum.Font.GothamBold,
-    TextSize = 10,
-    BorderSizePixel = 0,
-}, panel)
-make("UICorner", {CornerRadius = UDim.new(0, 6)}, flyBoostButton)
-
-local flyHintLabel = make("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.fromOffset(16, 402),
-    Size = UDim2.new(1, -32, 0, 18),
-    Font = Enum.Font.Gotham,
-    Text = "WASD MOVE  •  SPACE UP  •  LEFT CTRL DOWN  •  X BRAKE  •  SHIFT BOOST",
-    TextColor3 = Color3.fromRGB(155, 165, 180),
-    TextSize = 9,
     TextXAlignment = Enum.TextXAlignment.Left,
 }, panel)
 
@@ -896,16 +852,12 @@ local function startThraggFly()
 
         direction += Vector3.new(0, vertical, 0)
         if direction.Magnitude > 1 then direction = direction.Unit end
-        local braking = UserInputService:IsKeyDown(Enum.KeyCode.X)
-        local maxSpeed = flySpeed * (boostHeld and flyBoostMultiplier or 1)
-        local desiredVelocity = braking and Vector3.zero or direction * maxSpeed
+        local maxSpeed = flySpeed * (boostHeld and 2.35 or 1)
+        local desiredVelocity = direction * maxSpeed
 
-        -- Frame-rate-independent acceleration with a selectable handling profile.
+        -- Frame-rate-independent acceleration and firm braking.
         local moving = direction.Magnitude > 0.01
-        local agile = flyHandling == "AGILE"
-        local acceleration = braking and 32
-            or (boostHeld and (agile and 15 or 9)
-            or (moving and (agile and 20 or 13) or (agile and 25 or 17)))
+        local acceleration = boostHeld and 8 or (moving and 13 or 17)
         local alpha = 1 - math.exp(-acceleration * deltaTime)
         flyCurrentVelocity = flyCurrentVelocity:Lerp(desiredVelocity, alpha)
         flyVelocity.VectorVelocity = flyCurrentVelocity
@@ -915,7 +867,7 @@ local function startThraggFly()
         -- Keep firing while the player sustains supersonic boost, not just on entry.
         if nowSupersonic then makeSonicBoom() end
         flySupersonic = nowSupersonic
-        local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, flyBoostMultiplier)
+        local speedRatio = math.clamp(currentSpeed / math.max(flySpeed, 1), 0, 2.35)
         local targetFov = normalFov + (boostHeld and 24 or 0) + math.max(0, speedRatio - 1) * 7
         camera.FieldOfView += (targetFov - camera.FieldOfView) * (1 - math.exp(-7 * deltaTime))
 
@@ -936,7 +888,7 @@ local function startThraggFly()
         local poseResponse = 1 - math.exp(-8.5 * deltaTime)
         flyLean += (desiredLean - flyLean) * poseResponse
         flyBank += (desiredBank - flyBank) * poseResponse
-        local status = braking and "BRAKING" or (boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING"))
+        local status = boostHeld and "BOOST ACTIVE" or (moving and "CRUISING" or "HOVERING")
         flyStatusLabel.Text = string.format("STATUS: %s  //  %.0f STUDS/S", status, currentSpeed)
     end)
 end
@@ -965,19 +917,6 @@ end)
 flyFaster.Activated:Connect(function()
     flySpeed = math.min(150, flySpeed + 10)
     flySpeedLabel.Text = "FLIGHT SPEED: " .. flySpeed
-end)
-
-flyHandlingButton.Activated:Connect(function()
-    flyHandling = flyHandling == "BALANCED" and "AGILE" or "BALANCED"
-    flyHandlingButton.Text = "HANDLING: " .. flyHandling
-    flyHandlingButton.BackgroundColor3 = flyHandling == "AGILE"
-        and Color3.fromRGB(76, 48, 24) or Color3.fromRGB(30, 14, 18)
-end)
-
-flyBoostButton.Activated:Connect(function()
-    flyBoostMultiplier = flyBoostMultiplier >= 2.8 and 1.8
-        or (flyBoostMultiplier >= 2.3 and 2.8 or 2.35)
-    flyBoostButton.Text = string.format("BOOST: %.2fX", flyBoostMultiplier)
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
@@ -1087,8 +1026,6 @@ local addedPlayers = {}
 local espShowDistance = true
 local espShowHighlight = true
 local ESP_MAX_DISTANCE = 600
-local espRangeSteps = {250, 400, 600}
-local espRangeIndex = 3
 local espUpdateClock = 0
 
 local espHeader = make("TextLabel", {
@@ -1122,7 +1059,6 @@ end
 local espToggle = makeEspOption("ESP  •  OFF", 16, 670)
 local espDistanceButton = makeEspOption("DISTANCE  •  ON", 196, 670)
 local espHighlightButton = makeEspOption("HIGHLIGHT  •  ON", 16, 706)
-local espRangeButton = makeEspOption("RANGE  •  600", 196, 706)
 
 local function setEspOption(button, label, enabled)
     button.Text = label .. (enabled and "  •  ON" or "  •  OFF")
@@ -1295,12 +1231,6 @@ espHighlightButton.Activated:Connect(function()
     end
 end)
 
-espRangeButton.Activated:Connect(function()
-    espRangeIndex = (espRangeIndex % #espRangeSteps) + 1
-    ESP_MAX_DISTANCE = espRangeSteps[espRangeIndex]
-    espRangeButton.Text = "RANGE  •  " .. tostring(ESP_MAX_DISTANCE)
-end)
-
 Players.PlayerAdded:Connect(function(target)
     target.CharacterAdded:Connect(function()
         task.wait(0.35)
@@ -1361,9 +1291,8 @@ RunService.Heartbeat:Connect(function(dt)
             local addedMark = addedPlayers[target] and "  ★ ADDED" or ""
             local teamName = target.Team and target.Team.Name or "PLAYER"
             local distanceText = espShowDistance and string.format("  •  %d studs", math.floor(distance + 0.5)) or ""
-            local healthText = humanoid and string.format("  •  %d/%d HP", math.ceil(humanoid.Health), math.ceil(humanoid.MaxHealth)) or ""
             objects.name.Text = target.DisplayName .. addedMark
-            objects.info.Text = teamName .. healthText .. distanceText
+            objects.info.Text = teamName .. distanceText
         end
     end
 end)
@@ -4539,546 +4468,15 @@ do
         end
     end)
 
-
-    -- GHOST FIELD KIT // 20 extra local-only quality-of-life features.
-    local fieldHud = make("TextLabel", {
-        Name = "GhostFieldHUD", AnchorPoint = Vector2.new(0, 0),
-        Position = UDim2.new(0, 18, 0, 116), Size = UDim2.fromOffset(250, 24),
-        BackgroundColor3 = Color3.fromRGB(13, 17, 23), BackgroundTransparency = 0.14,
-        BorderSizePixel = 0, Text = "", TextColor3 = Color3.fromRGB(235, 241, 249),
-        Font = Enum.Font.Code, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left,
-        Visible = false, ZIndex = 20,
-    }, gui)
-    make("UICorner", {CornerRadius = UDim.new(0, 6)}, fieldHud)
-    make("UIStroke", {Color = Color3.fromRGB(137, 153, 174), Transparency = 0.4}, fieldHud)
-    local fieldFlags = {clock = false, compass = false, speed = false, altitude = false}
-    local fieldHudConnection = RunService.RenderStepped:Connect(function()
-        if not (fieldFlags.clock or fieldFlags.compass or fieldFlags.speed or fieldFlags.altitude) then
-            fieldHud.Visible = false
-            return
-        end
-        local parts = {}
-        local character = player.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        local camera = workspace.CurrentCamera
-        if fieldFlags.clock then table.insert(parts, os.date("%H:%M:%S")) end
-        if fieldFlags.compass and camera then
-            local look = camera.CFrame.LookVector
-            local heading = (math.deg(math.atan2(-look.X, -look.Z)) + 360) % 360
-            local directions = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
-            local index = math.floor((heading + 22.5) / 45) % 8 + 1
-            table.insert(parts, string.format("%s %03d°", directions[index], heading))
-        end
-        if root and fieldFlags.speed then
-            table.insert(parts, string.format("%.1f studs/s", root.AssemblyLinearVelocity.Magnitude))
-        end
-        if root and fieldFlags.altitude then
-            table.insert(parts, string.format("Y %.1f", root.Position.Y))
-        end
-        fieldHud.Text = "  " .. table.concat(parts, "   |   ")
-        fieldHud.Size = UDim2.fromOffset(math.clamp(30 + #fieldHud.Text * 7, 190, 520), 24)
-        fieldHud.Visible = #parts > 0
-    end)
-
-    local fieldHudCard = makeCard("GhostFieldHUDCard", "FIELD HUD  •  4 FEATURES", 3710, 132)
-    local function fieldHudButton(label, key, x)
-        local button = studioButton(fieldHudCard, label, x, 62, 112)
-        button.Activated:Connect(function()
-            fieldFlags[key] = not fieldFlags[key]
-            button.Text = label .. (fieldFlags[key] and "  ON" or "  OFF")
-        end)
-    end
-    fieldHudButton("CLOCK", "clock", 16)
-    fieldHudButton("COMPASS", "compass", 137)
-    fieldHudButton("SPEED", "speed", 258)
-    fieldHudButton("ALTITUDE", "altitude", 379)
-
-    local zoomCard = makeCard("GhostZoomCard", "CAMERA DISTANCE  •  4 FEATURES", 3850, 132)
-    local zoomStatus = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
-        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
-        Text = "CAMERA DISTANCE PRESETS", TextColor3 = Color3.fromRGB(187, 199, 214),
-        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
-    }, zoomCard)
-    local function setZoom(value, label)
-        player.CameraMode = Enum.CameraMode.Classic
-        player.CameraMinZoomDistance = 0.5
-        player.CameraMaxZoomDistance = value
-        zoomStatus.Text = "MAX CAMERA DISTANCE: " .. label
-    end
-    studioButton(zoomCard, "CLOSE  12", 16, 62, 112).Activated:Connect(function() setZoom(12, "12") end)
-    studioButton(zoomCard, "MEDIUM  24", 137, 62, 112).Activated:Connect(function() setZoom(24, "24") end)
-    studioButton(zoomCard, "FAR  40", 258, 62, 112).Activated:Connect(function() setZoom(40, "40") end)
-    studioButton(zoomCard, "DEFAULT", 379, 62, 115).Activated:Connect(function()
-        player.CameraMinZoomDistance = 0.5
-        player.CameraMaxZoomDistance = 128
-        zoomStatus.Text = "CAMERA DISTANCE RESTORED"
-    end)
-
-    local soundCard = makeCard("GhostSoundCard", "LOCAL AUDIO  •  2 FEATURES", 3990, 132)
-    local SoundService = game:GetService("SoundService")
-    local originalMasterVolume = SoundService.Volume
-    local audioStatus = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
-        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
-        Text = "MASTER VOLUME: " .. tostring(math.floor(originalMasterVolume * 100)) .. "%",
-        TextColor3 = Color3.fromRGB(187, 199, 214), TextSize = 9,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, soundCard)
-    studioButton(soundCard, "MUTE LOCAL AUDIO", 16, 62, 230).Activated:Connect(function()
-        SoundService.Volume = 0
-        audioStatus.Text = "LOCAL AUDIO MUTED"
-    end)
-    studioButton(soundCard, "RESTORE AUDIO", 258, 62, 236).Activated:Connect(function()
-        SoundService.Volume = originalMasterVolume
-        audioStatus.Text = "MASTER VOLUME RESTORED"
-    end)
-
-    local visualCard = makeCard("GhostVisualCard", "VISUAL TUNING  •  4 FEATURES", 4130, 132)
-    local originalBrightness = Lighting.Brightness
-    local originalAmbient = Lighting.Ambient
-    local originalOutdoorAmbient = Lighting.OutdoorAmbient
-    local colorGrade = Instance.new("ColorCorrectionEffect")
-    colorGrade.Name = "GhostFieldColorGrade"
-    colorGrade.Brightness = 0.02
-    colorGrade.Contrast = 0.12
-    colorGrade.Saturation = 0.18
-    colorGrade.Enabled = false
-    colorGrade.Parent = Lighting
-    local fieldBloom = Instance.new("BloomEffect")
-    fieldBloom.Name = "GhostFieldBloom"
-    fieldBloom.Intensity = 0.35
-    fieldBloom.Size = 24
-    fieldBloom.Threshold = 1.1
-    fieldBloom.Enabled = false
-    fieldBloom.Parent = Lighting
-    local fieldRays = Instance.new("SunRaysEffect")
-    fieldRays.Name = "GhostFieldSunRays"
-    fieldRays.Intensity = 0.08
-    fieldRays.Spread = 0.7
-    fieldRays.Enabled = false
-    fieldRays.Parent = Lighting
-    local fieldAtmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-    local originalAtmosphereEnabled = fieldAtmosphere and fieldAtmosphere.Parent == Lighting
-    local atmosphereHidden = false
-    studioButton(visualCard, "BRIGHTEN", 16, 62, 112).Activated:Connect(function()
-        Lighting.Brightness = 3
-        Lighting.Ambient = Color3.fromRGB(145, 145, 155)
-        Lighting.OutdoorAmbient = Color3.fromRGB(175, 175, 185)
-    end)
-    studioButton(visualCard, "COLOR POP", 137, 62, 112).Activated:Connect(function()
-        colorGrade.Enabled = not colorGrade.Enabled
-    end)
-    studioButton(visualCard, "BLOOM", 258, 62, 112).Activated:Connect(function()
-        fieldBloom.Enabled = not fieldBloom.Enabled
-    end)
-    studioButton(visualCard, "SUN RAYS", 379, 62, 115).Activated:Connect(function()
-        fieldRays.Enabled = not fieldRays.Enabled
-    end)
-
-    local worldCard = makeCard("GhostWorldCard", "WORLD & CHARACTER VISIBILITY  •  4 FEATURES", 4270, 132)
-    local visibilityCache = {}
-    local particleCache = {}
-    local function setAccessoryVisibility(hidden)
-        local character = player.Character
-        if not character then return end
-        for _, item in ipairs(character:GetDescendants()) do
-            if item:IsA("Accessory") then
-                for _, part in ipairs(item:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        if hidden then
-                            if visibilityCache[part] == nil then visibilityCache[part] = part.LocalTransparencyModifier end
-                            part.LocalTransparencyModifier = 1
-                        elseif visibilityCache[part] ~= nil then
-                            part.LocalTransparencyModifier = visibilityCache[part]
-                            visibilityCache[part] = nil
-                        end
-                    end
-                end
-            end
-        end
-    end
-    local function setParticleVisibility(hidden)
-        for _, item in ipairs(workspace:GetDescendants()) do
-            if item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Beam") then
-                if hidden then
-                    if particleCache[item] == nil then particleCache[item] = item.Enabled end
-                    item.Enabled = false
-                elseif particleCache[item] ~= nil then
-                    item.Enabled = particleCache[item]
-                    particleCache[item] = nil
-                end
-            end
-        end
-    end
-    studioButton(worldCard, "HIDE ATMOSPHERE", 16, 62, 112).Activated:Connect(function()
-        if fieldAtmosphere then
-            atmosphereHidden = not atmosphereHidden
-            if atmosphereHidden then
-                fieldAtmosphere.Parent = nil
-            else
-                fieldAtmosphere.Parent = Lighting
-            end
-        end
-    end)
-    studioButton(worldCard, "RESTORE LIGHTING", 137, 62, 112).Activated:Connect(function()
-        Lighting.Brightness = originalBrightness
-        Lighting.Ambient = originalAmbient
-        Lighting.OutdoorAmbient = originalOutdoorAmbient
-        if fieldAtmosphere and not fieldAtmosphere.Parent then fieldAtmosphere.Parent = Lighting end
-        atmosphereHidden = false
-        colorGrade.Enabled = false
-        fieldBloom.Enabled = false
-        fieldRays.Enabled = false
-    end)
-    studioButton(worldCard, "HIDE ACCESSORIES", 258, 62, 112).Activated:Connect(function()
-        setAccessoryVisibility(true)
-    end)
-    studioButton(worldCard, "RESTORE VISUALS", 379, 62, 115).Activated:Connect(function()
-        setAccessoryVisibility(false)
-        setParticleVisibility(false)
-    end)
-
-    -- Two additional particle controls complete the 20-feature set alongside the HUD,
-    -- zoom, audio, visual and world actions above.
-    local particleCard = makeCard("GhostParticleCard", "EFFECT VISIBILITY  •  2 FEATURES", 4410, 132)
-    studioButton(particleCard, "HIDE PARTICLES", 16, 62, 230).Activated:Connect(function()
-        setParticleVisibility(true)
-    end)
-    studioButton(particleCard, "RESTORE PARTICLES", 258, 62, 236).Activated:Connect(function()
-        setParticleVisibility(false)
-    end)
-
-
-    -- GHOST GAMEPLAY TOOLKIT // session, practice, character and inventory utilities.
-    local timerCard = makeCard("GhostPracticeTimer", "PRACTICE TIMER  •  4 CONTROLS", 4560, 150)
-    local timerLabel = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
-        Size = UDim2.new(1, -32, 0, 22), Font = Enum.Font.Code,
-        Text = "00:00.0   •   READY", TextColor3 = Color3.fromRGB(235, 241, 249),
-        TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-    }, timerCard)
-    local timerRunning, timerStarted, timerElapsed, timerLaps = false, 0, 0, 0
-    local lapTimes, lastLapAt, bestLap = {}, 0, nil
-    local lapSummary = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 60),
-        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Code,
-        Text = "LAPS: NONE   •   BEST: --", TextColor3 = Color3.fromRGB(153, 164, 179),
-        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
-    }, timerCard)
-    local function refreshLapSummary()
-        local recent = {}
-        for i = math.max(1, #lapTimes - 2), #lapTimes do
-            if lapTimes[i] then table.insert(recent, "L" .. i .. " " .. formatTimer(lapTimes[i])) end
-        end
-        lapSummary.Text = (#lapTimes == 0 and "LAPS: NONE" or table.concat(recent, "   •   "))
-            .. "   •   BEST: " .. (bestLap and formatTimer(bestLap) or "--")
-    end
-    local function timerValue()
-        return timerElapsed + (timerRunning and (os.clock() - timerStarted) or 0)
-    end
-    local function formatTimer(value)
-        local minutes = math.floor(value / 60)
-        local seconds = value % 60
-        return string.format("%02d:%04.1f", minutes, seconds)
-    end
-    local timerStart = studioButton(timerCard, "START", 16, 76, 112)
-    local timerPause = studioButton(timerCard, "PAUSE", 137, 76, 112)
-    local timerReset = studioButton(timerCard, "RESET", 258, 76, 112)
-    local timerLap = studioButton(timerCard, "LAP", 379, 76, 115)
-    timerStart.Activated:Connect(function()
-        if not timerRunning then timerStarted = os.clock(); timerRunning = true end
-    end)
-    timerPause.Activated:Connect(function()
-        if timerRunning then timerElapsed = timerValue(); timerRunning = false end
-    end)
-    timerReset.Activated:Connect(function()
-        timerRunning, timerStarted, timerElapsed, timerLaps = false, 0, 0, 0
-        table.clear(lapTimes)
-        lastLapAt, bestLap = 0, nil
-        timerLabel.Text = "00:00.0   •   RESET"
-        refreshLapSummary()
-    end)
-    timerLap.Activated:Connect(function()
-        if not timerRunning and timerElapsed == 0 then
-            timerLabel.Text = "START THE TIMER FIRST"
-            return
-        end
-        local now = timerValue()
-        local split = now - lastLapAt
-        lastLapAt = now
-        timerLaps += 1
-        table.insert(lapTimes, split)
-        bestLap = bestLap and math.min(bestLap, split) or split
-        timerLabel.Text = formatTimer(now) .. "   •   LAP " .. timerLaps
-        refreshLapSummary()
-    end)
-    local timerConnection = RunService.RenderStepped:Connect(function()
-        if timerRunning then timerLabel.Text = formatTimer(timerValue()) .. "   •   RUNNING" end
-    end)
-
-    local statsCard = makeCard("GhostPracticeStats", "PERSONAL PRACTICE STATS  •  4 FEATURES", 4720, 150)
-    local statsLabel = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
-        Size = UDim2.new(1, -32, 0, 28), Font = Enum.Font.Code,
-        Text = "JUMPS 0   •   DISTANCE 0   •   PEAK Y --",
-        TextColor3 = Color3.fromRGB(213, 222, 235), TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, statsCard)
-    local jumpCount, distanceTravelled, peakY, bestSpeed = 0, 0, nil, 0
-    local previousPosition, statsCharacterConnection = nil, nil
-    local statsSampleAccumulator = 0
-    local function bindPracticeCharacter(character)
-        if statsCharacterConnection then statsCharacterConnection:Disconnect() end
-        local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 5)
-        if humanoid then
-            statsCharacterConnection = humanoid.StateChanged:Connect(function(_, newState)
-                if newState == Enum.HumanoidStateType.Jumping then jumpCount += 1 end
-            end)
-        end
-        local root = character:FindFirstChild("HumanoidRootPart")
-        previousPosition = root and root.Position or nil
-    end
-    if player.Character then bindPracticeCharacter(player.Character) end
-    local characterAddedConnection = player.CharacterAdded:Connect(bindPracticeCharacter)
-    local statsConnection = RunService.Heartbeat:Connect(function()
-        local character = player.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        if root then
-            if previousPosition then
-                local delta = root.Position - previousPosition
-                local horizontalDelta = Vector3.new(delta.X, 0, delta.Z).Magnitude
-                -- Ignore large position discontinuities (respawns/teleports) in the practice odometer.
-                if horizontalDelta <= 2.5 then distanceTravelled += horizontalDelta end
-            end
-            local horizontalSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
-            bestSpeed = math.max(bestSpeed, horizontalSpeed)
-            previousPosition = root.Position
-            peakY = peakY and math.max(peakY, root.Position.Y) or root.Position.Y
-        end
-        statsLabel.Text = string.format("JUMPS %d   •   DIST %.1f   •   PEAK %s   •   TOP SPEED %.1f",
-            jumpCount, distanceTravelled, peakY and string.format("%.1f", peakY) or "--", bestSpeed)
-    end)
-    studioButton(statsCard, "RESET JUMP COUNT", 16, 88, 145).Activated:Connect(function() jumpCount = 0 end)
-    studioButton(statsCard, "RESET DISTANCE", 174, 88, 145).Activated:Connect(function()
-        distanceTravelled, previousPosition = 0, nil
-    end)
-    studioButton(statsCard, "RESET PEAK", 332, 88, 162).Activated:Connect(function()
-        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-        peakY = root and root.Position.Y or nil
-    end)
-    local resetAllStats = studioButton(statsCard, "RESET ALL STATS", 16, 118, 478)
-    resetAllStats.Activated:Connect(function()
-        jumpCount, distanceTravelled, bestSpeed = 0, 0, 0
-        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-        peakY, previousPosition = root and root.Position.Y or nil, root and root.Position or nil
-    end)
-
-    local characterCard = makeCard("GhostCharacterToolkit", "CHARACTER TOOLKIT  •  4 ACTIONS", 4880, 150)
-    local characterStatus = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
-        Size = UDim2.new(1, -32, 0, 26), Font = Enum.Font.Gotham,
-        Text = "STATUS: READY", TextColor3 = Color3.fromRGB(213, 222, 235),
-        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
-    }, characterCard)
-    local function getOwnCharacter()
-        local character = player.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        return character, humanoid, root
-    end
-    studioButton(characterCard, "TOGGLE SIT", 16, 82, 112).Activated:Connect(function()
-        local _, humanoid = getOwnCharacter()
-        if humanoid then humanoid.Sit = not humanoid.Sit; characterStatus.Text = humanoid.Sit and "STATUS: SITTING" or "STATUS: STANDING" end
-    end)
-    studioButton(characterCard, "CLEAR VELOCITY", 137, 82, 112).Activated:Connect(function()
-        local _, _, root = getOwnCharacter()
-        if root then
-            root.AssemblyLinearVelocity = Vector3.zero
-            root.AssemblyAngularVelocity = Vector3.zero
-            characterStatus.Text = "STATUS: MOMENTUM CLEARED"
-        end
-    end)
-    studioButton(characterCard, "REFRESH STATE", 258, 82, 112).Activated:Connect(function()
-        local _, humanoid = getOwnCharacter()
-        if humanoid then
-            characterStatus.Text = "STATE: " .. tostring(humanoid:GetState()):gsub("Enum.HumanoidStateType%.", "")
-        else
-            characterStatus.Text = "STATUS: CHARACTER NOT READY"
-        end
-    end)
-    studioButton(characterCard, "HEALTH CHECK", 379, 82, 115).Activated:Connect(function()
-        local _, humanoid = getOwnCharacter()
-        if humanoid then
-            characterStatus.Text = string.format("HEALTH: %.0f / %.0f", humanoid.Health, humanoid.MaxHealth)
-        else
-            characterStatus.Text = "STATUS: CHARACTER NOT READY"
-        end
-    end)
-
-    local inventoryCard = makeCard("GhostInventoryTools", "TOOLBELT MANAGER  •  4 FEATURES", 5040, 150)
-    local inventoryStatus = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
-        Size = UDim2.new(1, -32, 0, 26), Font = Enum.Font.Gotham,
-        Text = "TOOLS: 0   •   EQUIPPED: NONE", TextColor3 = Color3.fromRGB(213, 222, 235),
-        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
-    }, inventoryCard)
-    local function getTools()
-        local character = player.Character
-        local backpack = player:FindFirstChildOfClass("Backpack")
-        local result = {}
-        if backpack then
-            for _, item in ipairs(backpack:GetChildren()) do
-                if item:IsA("Tool") then table.insert(result, item) end
-            end
-        end
-        if character then
-            for _, item in ipairs(character:GetChildren()) do
-                if item:IsA("Tool") then table.insert(result, item) end
-            end
-        end
-        table.sort(result, function(a, b) return a.Name:lower() < b.Name:lower() end)
-        return result
-    end
-    local function refreshInventory()
-        local tools = getTools()
-        local character = player.Character
-        local equipped = "NONE"
-        if character then
-            for _, item in ipairs(character:GetChildren()) do
-                if item:IsA("Tool") then equipped = item.Name; break end
-            end
-        end
-        inventoryStatus.Text = "TOOLS: " .. #tools .. "   •   EQUIPPED: " .. equipped
-        return tools
-    end
-    studioButton(inventoryCard, "REFRESH LIST", 16, 82, 112).Activated:Connect(refreshInventory)
-    studioButton(inventoryCard, "EQUIP NEXT", 137, 82, 112).Activated:Connect(function()
-        local tools = getTools()
-        if #tools == 0 then inventoryStatus.Text = "NO TOOLS AVAILABLE"; return end
-        local character = player.Character
-        local currentIndex = 0
-        for i, item in ipairs(tools) do if item.Parent == character then currentIndex = i end end
-        local nextTool = tools[currentIndex % #tools + 1]
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if humanoid then humanoid:EquipTool(nextTool) end
-        refreshInventory()
-    end)
-    studioButton(inventoryCard, "UNEQUIP ALL", 258, 82, 112).Activated:Connect(function()
-        local character = player.Character
-        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if humanoid then humanoid:UnequipTools() end
-        refreshInventory()
-    end)
-    studioButton(inventoryCard, "EQUIP FIRST", 379, 82, 115).Activated:Connect(function()
-        local tools = getTools()
-        local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-        if humanoid and tools[1] then humanoid:EquipTool(tools[1]) end
-        refreshInventory()
-    end)
-    local inventoryConnections = {}
-    local function watchInventory(container)
-        if not container then return end
-        table.insert(inventoryConnections, container.ChildAdded:Connect(function(item)
-            if item:IsA("Tool") then task.defer(refreshInventory) end
-        end))
-        table.insert(inventoryConnections, container.ChildRemoved:Connect(function(item)
-            if item:IsA("Tool") then task.defer(refreshInventory) end
-        end))
-    end
-    local currentBackpack = player:FindFirstChildOfClass("Backpack")
-    watchInventory(currentBackpack)
-    watchInventory(player.Character)
-    local backpackAddedConnection = player.ChildAdded:Connect(function(item)
-        if item:IsA("Backpack") then
-            currentBackpack = item
-            watchInventory(item)
-            refreshInventory()
-        end
-    end)
-    local inventoryCharacterConnection = player.CharacterAdded:Connect(function(character)
-        watchInventory(character)
-        task.defer(refreshInventory)
-    end)
-    refreshInventory()
-
-    local notesCard = makeCard("GhostSessionNotes", "SESSION NOTES  •  4 FEATURES", 5200, 184)
-    local notesBox = make("TextBox", {
-        Position = UDim2.fromOffset(16, 42), Size = UDim2.new(1, -32, 0, 62),
-        BackgroundColor3 = Color3.fromRGB(18, 22, 29), BorderSizePixel = 0,
-        ClearTextOnFocus = false, MultiLine = true, TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
-        Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = Color3.fromRGB(230, 236, 245),
-        PlaceholderText = "Write a local session note...", Text = "",
-    }, notesCard)
-    make("UICorner", {CornerRadius = UDim.new(0, 6)}, notesBox)
-    local notesStatus = make("TextLabel", {
-        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 151),
-        Size = UDim2.new(1, -32, 0, 13), Font = Enum.Font.Gotham,
-        Text = "NOTES STAY IN THIS SESSION", TextColor3 = Color3.fromRGB(153, 164, 179),
-        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
-    }, notesCard)
-    local savedSessionNote = ""
-    notesBox.MaxVisibleGraphemes = -1
-    notesBox:GetPropertyChangedSignal("Text"):Connect(function()
-        if #notesBox.Text > 3000 then notesBox.Text = string.sub(notesBox.Text, 1, 3000) end
-        notesStatus.Text = "DRAFT  •  " .. #notesBox.Text .. " / 3000 CHARACTERS"
-    end)
-    notesBox.FocusLost:Connect(function()
-        savedSessionNote = notesBox.Text
-        notesStatus.Text = "AUTO-SAVED LOCALLY  •  " .. #savedSessionNote .. " CHARACTERS"
-    end)
-    studioButton(notesCard, "SAVE NOTE", 16, 112, 112).Activated:Connect(function()
-        savedSessionNote = notesBox.Text
-        notesStatus.Text = "NOTE SAVED LOCALLY  •  " .. #savedSessionNote .. " CHARACTERS"
-    end)
-    studioButton(notesCard, "LOAD SAVED", 137, 112, 112).Activated:Connect(function()
-        notesBox.Text = savedSessionNote
-        notesStatus.Text = "SAVED NOTE LOADED"
-    end)
-    studioButton(notesCard, "ADD TIME", 258, 112, 112).Activated:Connect(function()
-        notesBox.Text ..= (notesBox.Text == "" and "" or "\n") .. os.date("[%H:%M:%S] ")
-    end)
-    studioButton(notesCard, "CLEAR NOTE", 379, 112, 115).Activated:Connect(function()
-        notesBox.Text, savedSessionNote = "", ""
-        notesStatus.Text = "SESSION NOTES CLEARED"
-    end)
-
     gui.Destroying:Connect(function()
         if coordsConnection then coordsConnection:Disconnect() end
-        if fieldHudConnection then fieldHudConnection:Disconnect() end
-        if timerConnection then timerConnection:Disconnect() end
-        if statsConnection then statsConnection:Disconnect() end
-        if statsCharacterConnection then statsCharacterConnection:Disconnect() end
-        if characterAddedConnection then characterAddedConnection:Disconnect() end
-        if backpackAddedConnection then backpackAddedConnection:Disconnect() end
-        if inventoryCharacterConnection then inventoryCharacterConnection:Disconnect() end
-        for _, connection in ipairs(inventoryConnections) do
-            if connection then connection:Disconnect() end
-        end
-        if colorGrade then colorGrade:Destroy() end
-        if fieldBloom then fieldBloom:Destroy() end
-        if fieldRays then fieldRays:Destroy() end
-        SoundService.Volume = originalMasterVolume
-        Lighting.Brightness = originalBrightness
-        Lighting.Ambient = originalAmbient
-        Lighting.OutdoorAmbient = originalOutdoorAmbient
-        if fieldAtmosphere and not fieldAtmosphere.Parent then fieldAtmosphere.Parent = Lighting end
-        for part, value in pairs(visibilityCache) do
-            if part and part.Parent then part.LocalTransparencyModifier = value end
-        end
-        for item, value in pairs(particleCache) do
-            if item and item.Parent then item.Enabled = value end
-        end
-        player.CameraMinZoomDistance = 0.5
-        player.CameraMaxZoomDistance = 128
         if shaderFolder and shaderFolder.Parent then shaderFolder:Destroy() end
         for property, value in pairs(extraFogOriginal) do
             pcall(function() Lighting[property] = value end)
         end
     end)
 
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 5400)
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 3710)
 end
 
 -- GHOST GLOBAL UI POLISH // consistent styling, responsive feedback, and safe tween handling.
@@ -5212,67 +4610,5 @@ do
             polishButton(item)
             polishCard(item)
         end)
-    end)
-end
-end, function(err)
-    local message = tostring(err)
-    local ok, trace = pcall(function()
-        return debug.traceback(message, 2)
-    end)
-    return ok and trace or message
-end)
-
-if not __ghostStartupOk then
-    warn("[GHOST STARTUP ERROR]\n" .. tostring(__ghostStartupError))
-    pcall(function()
-        local PlayersService = game:GetService("Players")
-        local localPlayer = PlayersService.LocalPlayer
-        local guiParent = localPlayer and localPlayer:FindFirstChildOfClass("PlayerGui")
-        if not guiParent then return end
-
-        local errorGui = Instance.new("ScreenGui")
-        errorGui.Name = "GhostStartupError"
-        errorGui.ResetOnSpawn = false
-        errorGui.DisplayOrder = 10000
-        errorGui.Parent = guiParent
-
-        local frame = Instance.new("Frame")
-        frame.Size = UDim2.new(0.8, 0, 0, 300)
-        frame.Position = UDim2.new(0.1, 0, 0.5, -150)
-        frame.BackgroundColor3 = Color3.fromRGB(18, 10, 13)
-        frame.BorderSizePixel = 0
-        frame.Parent = errorGui
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 10)
-        corner.Parent = frame
-
-        local title = Instance.new("TextLabel")
-        title.Size = UDim2.new(1, -24, 0, 36)
-        title.Position = UDim2.fromOffset(12, 8)
-        title.BackgroundTransparency = 1
-        title.Font = Enum.Font.GothamBold
-        title.Text = "GHOST STARTUP FAILED — COPY THIS ERROR"
-        title.TextColor3 = Color3.fromRGB(255, 120, 130)
-        title.TextSize = 14
-        title.TextWrapped = true
-        title.Parent = frame
-
-        local details = Instance.new("TextBox")
-        details.Size = UDim2.new(1, -24, 1, -58)
-        details.Position = UDim2.fromOffset(12, 48)
-        details.BackgroundColor3 = Color3.fromRGB(30, 24, 28)
-        details.BorderSizePixel = 0
-        details.ClearTextOnFocus = false
-        details.MultiLine = true
-        details.TextEditable = false
-        details.TextWrapped = true
-        details.TextXAlignment = Enum.TextXAlignment.Left
-        details.TextYAlignment = Enum.TextYAlignment.Top
-        details.Font = Enum.Font.Code
-        details.TextSize = 12
-        details.TextColor3 = Color3.fromRGB(245, 235, 238)
-        details.Text = tostring(__ghostStartupError)
-        details.Parent = frame
     end)
 end
