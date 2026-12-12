@@ -4303,11 +4303,180 @@ do
         end)
     end
 
-    gui.Destroying:Connect(function()
-        if shaderFolder and shaderFolder.Parent then shaderFolder:Destroy() end
+    -- GHOST EXPANSION PACK // extra local-only environment, camera, and recovery tools.
+    -- These controls affect only this player's client view.
+    local extraFogOriginal = {
+        FogStart = Lighting.FogStart,
+        FogEnd = Lighting.FogEnd,
+        FogColor = Lighting.FogColor,
+        ExposureCompensation = Lighting.ExposureCompensation,
+    }
+
+    local fogCard = makeCard("GhostFogLab", "FOG LAB  //  ENVIRONMENT TUNING", 3100, 126)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 15), Font = Enum.Font.Gotham,
+        Text = "LOCAL ATMOSPHERE CONTROLS  •  RESTORE RETURNS YOUR ORIGINAL VALUES",
+        TextColor3 = Color3.fromRGB(153, 164, 179), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, fogCard)
+    local fogStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
+        Text = "PROFILE: ORIGINAL", TextColor3 = Color3.fromRGB(187, 199, 214),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, fogCard)
+    studioButton(fogCard, "CLEAR FOG", 16, 63, 145).Activated:Connect(function()
+        Lighting.FogStart, Lighting.FogEnd = 0, 100000
+        Lighting.ExposureCompensation = 0
+        fogStatus.Text = "PROFILE: CLEAR  •  LOCAL VIEW"
+    end)
+    studioButton(fogCard, "SOFT FOG", 174, 63, 145).Activated:Connect(function()
+        Lighting.FogStart, Lighting.FogEnd = 40, 650
+        Lighting.FogColor = Color3.fromRGB(155, 166, 181)
+        Lighting.ExposureCompensation = 0
+        fogStatus.Text = "PROFILE: SOFT  •  LOCAL VIEW"
+    end)
+    studioButton(fogCard, "RESTORE", 332, 63, 162).Activated:Connect(function()
+        for property, value in pairs(extraFogOriginal) do Lighting[property] = value end
+        fogStatus.Text = "PROFILE: ORIGINAL VALUES RESTORED"
     end)
 
-    scrollBody.CanvasSize = UDim2.fromOffset(1100, 3090)
+    local cameraCard = makeCard("GhostCameraPresets", "CAMERA QUICK PRESETS", 3240, 126)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 15), Font = Enum.Font.Gotham,
+        Text = "FIELD OF VIEW PRESETS  •  CLIENT CAMERA ONLY",
+        TextColor3 = Color3.fromRGB(153, 164, 179), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, cameraCard)
+    local cameraPresetStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
+        Text = "FOV: DEFAULT", TextColor3 = Color3.fromRGB(187, 199, 214),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, cameraCard)
+    local function setGhostFov(value)
+        local currentCamera = workspace.CurrentCamera
+        if currentCamera then
+            currentCamera.FieldOfView = value
+            cameraPresetStatus.Text = "FOV: " .. tostring(value) .. "°"
+        end
+    end
+    studioButton(cameraCard, "DEFAULT  70°", 16, 63, 145).Activated:Connect(function() setGhostFov(70) end)
+    studioButton(cameraCard, "WIDE  85°", 174, 63, 145).Activated:Connect(function() setGhostFov(85) end)
+    studioButton(cameraCard, "ULTRA  100°", 332, 63, 162).Activated:Connect(function() setGhostFov(100) end)
+
+    local coordsCard = makeCard("GhostCoordinates", "COORDINATE HUD", 3380, 146)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 15), Font = Enum.Font.Gotham,
+        Text = "OPTIONAL POSITION READOUT  •  VISIBLE ONLY TO YOU",
+        TextColor3 = Color3.fromRGB(153, 164, 179), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, coordsCard)
+    local coordsHud = make("TextLabel", {
+        Name = "GhostCoordinatesHUD",
+        AnchorPoint = Vector2.new(0.5, 1),
+        Position = UDim2.new(0.5, 0, 1, -28),
+        Size = UDim2.fromOffset(250, 30),
+        BackgroundColor3 = Color3.fromRGB(13, 17, 23),
+        BackgroundTransparency = 0.12,
+        BorderSizePixel = 0,
+        Text = "X  --   Y  --   Z  --",
+        TextColor3 = Color3.fromRGB(235, 241, 249),
+        Font = Enum.Font.Code, TextSize = 12,
+        Visible = false, ZIndex = 20,
+    }, gui)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, coordsHud)
+    make("UIStroke", {Color = Color3.fromRGB(137, 153, 174), Transparency = 0.35}, coordsHud)
+    local coordsEnabled = false
+    local coordsConnection = RunService.RenderStepped:Connect(function()
+        if not coordsEnabled then return end
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local p = root.Position
+            coordsHud.Text = string.format("X  %.1f    Y  %.1f    Z  %.1f", p.X, p.Y, p.Z)
+        else
+            coordsHud.Text = "POSITION UNAVAILABLE"
+        end
+    end)
+    local coordsToggle = studioButton(coordsCard, "SHOW COORDINATES", 16, 65, 230)
+    local coordsHide = studioButton(coordsCard, "HIDE HUD", 258, 65, 236)
+    local function setCoordsVisible(enabled)
+        coordsEnabled = enabled
+        coordsHud.Visible = enabled
+        coordsToggle.Text = enabled and "COORDINATES: ON" or "SHOW COORDINATES"
+    end
+    coordsToggle.Activated:Connect(function() setCoordsVisible(not coordsEnabled) end)
+    coordsHide.Activated:Connect(function() setCoordsVisible(false) end)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 110),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
+        Text = "The readout can be moved by editing its Position in this LocalScript.",
+        TextColor3 = Color3.fromRGB(153, 164, 179), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, coordsCard)
+
+    local recoveryCard = makeCard("GhostRecoveryTools", "CHARACTER & CAMERA RECOVERY", 3540, 126)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 38),
+        Size = UDim2.new(1, -32, 0, 15), Font = Enum.Font.Gotham,
+        Text = "LOCAL RECOVERY ACTIONS  •  DOES NOT AFFECT OTHER PLAYERS",
+        TextColor3 = Color3.fromRGB(153, 164, 179), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, recoveryCard)
+    local recoveryStatus = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 103),
+        Size = UDim2.new(1, -32, 0, 14), Font = Enum.Font.Gotham,
+        Text = "READY", TextColor3 = Color3.fromRGB(187, 199, 214),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, recoveryCard)
+    studioButton(recoveryCard, "STOP MOMENTUM", 16, 63, 145).Activated:Connect(function()
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            recoveryStatus.Text = "MOMENTUM CLEARED"
+        else
+            recoveryStatus.Text = "CHARACTER NOT READY"
+        end
+    end)
+    studioButton(recoveryCard, "RESET CAMERA", 174, 63, 145).Activated:Connect(function()
+        local currentCamera = workspace.CurrentCamera
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if currentCamera and humanoid then
+            currentCamera.CameraType = Enum.CameraType.Custom
+            currentCamera.CameraSubject = humanoid
+            recoveryStatus.Text = "CAMERA RESTORED"
+        else
+            recoveryStatus.Text = "CAMERA OR CHARACTER NOT READY"
+        end
+    end)
+    studioButton(recoveryCard, "STAND UP", 332, 63, 162).Activated:Connect(function()
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.Sit = false
+            humanoid.PlatformStand = false
+            recoveryStatus.Text = "CHARACTER CONTROL RESTORED"
+        else
+            recoveryStatus.Text = "CHARACTER NOT READY"
+        end
+    end)
+
+    gui.Destroying:Connect(function()
+        if coordsConnection then coordsConnection:Disconnect() end
+        if shaderFolder and shaderFolder.Parent then shaderFolder:Destroy() end
+        for property, value in pairs(extraFogOriginal) do
+            pcall(function() Lighting[property] = value end)
+        end
+    end)
+
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 3710)
 end
 
 -- GHOST GLOBAL UI POLISH // consistent styling, responsive feedback, and safe tween handling.
