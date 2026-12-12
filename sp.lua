@@ -2844,6 +2844,7 @@ local headerHint = make("TextLabel", {
 
 -- Use one navigation handler as the final authority so every tab highlights
 -- consistently and its scroll destination cannot be overwritten by old callbacks.
+local quickNav, quickMarker
 local function setGhostNavigation(activeButton, activeMarker, canvasX, canvasY)
     for _, entry in ipairs(navButtons) do
         entry.button.BackgroundTransparency = 1
@@ -2853,6 +2854,8 @@ local function setGhostNavigation(activeButton, activeMarker, canvasX, canvasY)
     systemMarker.BackgroundTransparency = 1
     themeNav.BackgroundTransparency = 1
     themeMarker.BackgroundTransparency = 1
+    if quickNav then quickNav.BackgroundTransparency = 1 end
+    if quickMarker then quickMarker.BackgroundTransparency = 1 end
 
     if activeButton then
         activeButton.BackgroundColor3 = ghostThemes[selectedTheme].surface
@@ -2949,3 +2952,222 @@ close.BackgroundColor3 = Color3.fromRGB(48, 54, 64)
 close.TextColor3 = Color3.fromRGB(242, 246, 252)
 
 
+
+-- GHOST COMMAND DECK // searchable actions, session presets and interface tuning.
+do
+    local deck = make("Frame", {
+        Name = "GhostCommandDeck", Position = UDim2.fromOffset(570, 1450),
+        Size = UDim2.fromOffset(510, 292), BackgroundColor3 = Color3.fromRGB(20, 24, 31),
+        BackgroundTransparency = 0.03, BorderSizePixel = 0,
+    }, scrollBody)
+    make("UICorner", {CornerRadius = UDim.new(0, 12)}, deck)
+    make("UIStroke", {Color = Color3.fromRGB(126, 143, 164), Transparency = 0.22, Thickness = 1.35}, deck)
+    make("UIGradient", {Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 46, 56)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 21, 28)),
+    }), Rotation = 90}, deck)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 12),
+        Size = UDim2.new(1, -36, 0, 23), Font = Enum.Font.GothamBlack,
+        Text = "GHOST COMMAND DECK", TextColor3 = Color3.fromRGB(239, 243, 249),
+        TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
+    }, deck)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 36),
+        Size = UDim2.new(1, -36, 0, 16), Font = Enum.Font.Gotham,
+        Text = "QUICK ACTIONS  /  SESSION PRESETS  /  INTERFACE SCALE",
+        TextColor3 = Color3.fromRGB(157, 169, 184), TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, deck)
+    local search = make("TextBox", {
+        Name = "CommandSearch", Position = UDim2.fromOffset(18, 60),
+        Size = UDim2.new(1, -36, 0, 32), BackgroundColor3 = Color3.fromRGB(30, 36, 44),
+        Text = "", PlaceholderText = "Search quick actions...",
+        PlaceholderColor3 = Color3.fromRGB(142, 153, 168),
+        TextColor3 = Color3.fromRGB(239, 243, 249), Font = Enum.Font.Gotham,
+        TextSize = 12, ClearTextOnFocus = false, BorderSizePixel = 0,
+    }, deck)
+    make("UICorner", {CornerRadius = UDim.new(0, 7)}, search)
+    make("UIStroke", {Color = Color3.fromRGB(94, 109, 127), Transparency = 0.42, Thickness = 1}, search)
+    local toast = make("TextLabel", {
+        Name = "CommandToast", Position = UDim2.new(0, 18, 1, -32),
+        Size = UDim2.new(1, -36, 0, 20), BackgroundTransparency = 1,
+        Text = "READY  •  COMMAND DECK ONLINE", TextColor3 = Color3.fromRGB(168, 183, 201),
+        Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, deck)
+    local toastToken = 0
+    local function notify(message)
+        toastToken += 1
+        local token = toastToken
+        toast.Text = "●  " .. message
+        toast.TextTransparency = 0
+        task.delay(2.4, function()
+            if toast.Parent and toastToken == token then
+                TweenService:Create(toast, TweenInfo.new(0.25), {TextTransparency = 0.45}):Play()
+            end
+        end)
+    end
+    local actionButtons = {}
+    local function addDeckButton(name, x, y, width, callback)
+        local button = make("TextButton", {
+            Name = "Command_" .. name:gsub("%s+", ""),
+            Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, 34),
+            BackgroundColor3 = Color3.fromRGB(48, 56, 67), Text = name,
+            TextColor3 = Color3.fromRGB(236, 242, 249), Font = Enum.Font.GothamBold,
+            TextSize = 10, BorderSizePixel = 0, AutoButtonColor = false,
+        }, deck)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+        make("UIStroke", {Color = Color3.fromRGB(117, 132, 151), Transparency = 0.55, Thickness = 1}, button)
+        button.Activated:Connect(function() callback(); notify(name .. " COMPLETE") end)
+        button.MouseEnter:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.12), {
+                BackgroundColor3 = ghostThemes[selectedTheme].accent,
+                TextColor3 = Color3.fromRGB(18, 23, 30),
+            }):Play()
+        end)
+        button.MouseLeave:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.14), {
+                BackgroundColor3 = ghostThemes[selectedTheme].surface,
+                TextColor3 = Color3.fromRGB(236, 242, 249),
+            }):Play()
+        end)
+        actionButtons[#actionButtons + 1] = button
+    end
+    addDeckButton("RESET FOV", 18, 102, 148, function()
+        enhancements.fov = 70
+        applyFov()
+    end)
+    addDeckButton("REFRESH STATS", 178, 102, 148, refreshMonitor)
+    addDeckButton("OPEN THEMES", 338, 102, 154, function()
+        setGhostNavigation(themeNav, themeMarker, 0, 1240)
+    end)
+    addDeckButton("RESET MOVEMENT", 18, 144, 148, function()
+        speedBox.Text = tostring(DEFAULT_SPEED)
+        jumpBox.Text = tostring(DEFAULT_JUMP)
+        local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid.WalkSpeed = DEFAULT_SPEED
+            humanoid.UseJumpPower = true
+            humanoid.JumpPower = DEFAULT_JUMP
+        end
+    end)
+    addDeckButton("OPEN PLAYER LIST", 178, 144, 148, function()
+        setGhostNavigation(navButtons[4].button, navButtons[4].marker, 0, 0)
+    end)
+    addDeckButton("CLOSE MENU", 338, 144, 154, function() setOpen(false) end)
+    make("Frame", {
+        Position = UDim2.fromOffset(18, 188), Size = UDim2.new(1, -36, 0, 1),
+        BackgroundColor3 = Color3.fromRGB(93, 108, 127), BackgroundTransparency = 0.55,
+        BorderSizePixel = 0,
+    }, deck)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 196),
+        Size = UDim2.fromOffset(150, 18), Font = Enum.Font.GothamBold,
+        Text = "SESSION PRESETS", TextColor3 = Color3.fromRGB(190, 202, 217),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, deck)
+    local profiles = {
+        {name = "BALANCED", speed = 16, jump = 50, fov = 70},
+        {name = "MOBILITY", speed = 24, jump = 65, fov = 80},
+        {name = "CINEMATIC", speed = 16, jump = 50, fov = 60},
+    }
+    for index, profile in ipairs(profiles) do
+        local button = make("TextButton", {
+            Name = "Profile_" .. profile.name,
+            Position = UDim2.fromOffset(18 + (index - 1) * 160, 216),
+            Size = UDim2.fromOffset(152, 30), BackgroundColor3 = Color3.fromRGB(42, 49, 59),
+            Text = profile.name, TextColor3 = Color3.fromRGB(226, 233, 242),
+            Font = Enum.Font.GothamBold, TextSize = 9, BorderSizePixel = 0, AutoButtonColor = false,
+        }, deck)
+        make("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
+        make("UIStroke", {Color = Color3.fromRGB(112, 128, 148), Transparency = 0.5, Thickness = 1}, button)
+        button.Activated:Connect(function()
+            speedBox.Text = tostring(profile.speed)
+            jumpBox.Text = tostring(profile.jump)
+            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                humanoid.WalkSpeed = profile.speed
+                humanoid.UseJumpPower = true
+                humanoid.JumpPower = profile.jump
+            end
+            enhancements.fov = profile.fov
+            applyFov()
+            notify(profile.name .. " PROFILE APPLIED")
+        end)
+    end
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 253),
+        Size = UDim2.fromOffset(180, 18), Font = Enum.Font.GothamBold,
+        Text = "INTERFACE SCALE", TextColor3 = Color3.fromRGB(190, 202, 217),
+        TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+    }, deck)
+    local scaleValue = make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.new(1, -130, 0, 253),
+        Size = UDim2.fromOffset(64, 18), Font = Enum.Font.GothamBold,
+        Text = string.format("%d%%", math.floor(panelScale.Scale * 100 + 0.5)),
+        TextColor3 = Color3.fromRGB(230, 237, 246), TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Right,
+    }, deck)
+    local function changeScale(amount)
+        ghostBaseScale = math.clamp(ghostBaseScale + amount, 0.32, 0.82)
+        panelScale.Scale = ghostBaseScale
+        scaleValue.Text = string.format("%d%%", math.floor(ghostBaseScale * 100 + 0.5))
+        notify("INTERFACE SCALE UPDATED")
+    end
+    local smaller = make("TextButton", {
+        Position = UDim2.new(1, -58, 0, 249), Size = UDim2.fromOffset(24, 25),
+        BackgroundColor3 = Color3.fromRGB(48, 56, 67), Text = "−",
+        TextColor3 = Color3.fromRGB(240, 244, 250), Font = Enum.Font.GothamBold,
+        TextSize = 16, BorderSizePixel = 0,
+    }, deck)
+    local larger = make("TextButton", {
+        Position = UDim2.new(1, -28, 0, 249), Size = UDim2.fromOffset(24, 25),
+        BackgroundColor3 = Color3.fromRGB(48, 56, 67), Text = "+",
+        TextColor3 = Color3.fromRGB(240, 244, 250), Font = Enum.Font.GothamBold,
+        TextSize = 16, BorderSizePixel = 0,
+    }, deck)
+    for _, button in ipairs({smaller, larger}) do make("UICorner", {CornerRadius = UDim.new(0, 6)}, button) end
+    smaller.Activated:Connect(function() changeScale(-0.04) end)
+    larger.Activated:Connect(function() changeScale(0.04) end)
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        local query = string.lower(search.Text)
+        for _, button in ipairs(actionButtons) do
+            button.Visible = query == "" or string.find(string.lower(button.Text), query, 1, true) ~= nil
+        end
+    end)
+
+    quickNav = make("TextButton", {
+        Name = "Nav_COMMANDS", Position = UDim2.fromOffset(8, 496),
+        Size = UDim2.new(1, -16, 0, 48), BackgroundColor3 = Color3.fromRGB(37, 43, 52),
+        BackgroundTransparency = 1, Text = "", BorderSizePixel = 0, AutoButtonColor = false,
+    }, sidebar)
+    make("UICorner", {CornerRadius = UDim.new(0, 8)}, quickNav)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.fromOffset(34, 48), Font = Enum.Font.GothamMedium,
+        Text = "⌘", TextColor3 = Color3.fromRGB(225, 232, 240), TextSize = 20,
+    }, quickNav)
+    make("TextLabel", {
+        BackgroundTransparency = 1, Position = UDim2.fromOffset(52, 0),
+        Size = UDim2.new(1, -58, 1, 0), Font = Enum.Font.GothamBold,
+        Text = "COMMANDS", TextColor3 = Color3.fromRGB(174, 183, 194),
+        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+    }, quickNav)
+    quickMarker = make("Frame", {
+        Position = UDim2.fromOffset(0, 8), Size = UDim2.fromOffset(3, 32),
+        BackgroundColor3 = Color3.fromRGB(190, 204, 220), BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+    }, quickNav)
+    quickNav.Activated:Connect(function() setGhostNavigation(quickNav, quickMarker, 0, 1450) end)
+    quickNav.MouseEnter:Connect(function()
+        if quickNav.BackgroundTransparency > 0.2 then
+            TweenService:Create(quickNav, TweenInfo.new(0.14), {BackgroundTransparency = 0.5}):Play()
+        end
+    end)
+    quickNav.MouseLeave:Connect(function()
+        if quickMarker.BackgroundTransparency > 0.5 then
+            TweenService:Create(quickNav, TweenInfo.new(0.16), {BackgroundTransparency = 1}):Play()
+        end
+    end)
+    scrollBody.CanvasSize = UDim2.fromOffset(1100, 1810)
+end
