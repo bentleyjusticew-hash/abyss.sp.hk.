@@ -36,6 +36,8 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "AbyssPersonalControls"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.DisplayOrder = 100
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
 local function make(className, props, parent)
@@ -3623,9 +3625,10 @@ do
 
     local hud = make("Frame", {
         Name = "GhostSessionHUD",
-        AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, -18, 0, 76),
-        Size = UDim2.fromOffset(206, 76),
+        AnchorPoint = Vector2.new(0.5, 0),
+        -- Centered below Roblox's top bar/player controls so they cannot cover it.
+        Position = UDim2.new(0.5, 0, 0, 48),
+        Size = UDim2.fromOffset(224, 76),
         BackgroundColor3 = Color3.fromRGB(9, 11, 15),
         BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
