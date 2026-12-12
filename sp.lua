@@ -3158,7 +3158,10 @@ do
     local coordsLabel
     local savedClock = game:GetService("Lighting").ClockTime
     local savedWaypoint
+    local namedWaypoints = {}
     local savedZoom = player.CameraMaxZoomDistance
+    local savedCameraMinZoom = player.CameraMinZoomDistance
+    local savedCameraMode = player.CameraMode
     local lightingService = game:GetService("Lighting")
     local savedLighting = {
         Ambient = lightingService.Ambient,
@@ -3223,7 +3226,7 @@ do
         local lightingService = game:GetService("Lighting")
         if command == "" then return end
         if command == "help" then
-            notify("LOCAL: sit/stand/reset/coords/time/fov/speed/jump/zoom/fullbright/perf/mark/return")
+            notify("HELP: status, waypoint save/go/list/delete, camera reset, time, fullbright, perf, coords, movement")
         elseif command == "sit" and humanoid then
             humanoid.Sit = true; notify("SIT ENABLED")
         elseif command == "stand" and humanoid then
@@ -3244,8 +3247,9 @@ do
                 make("UICorner", {CornerRadius = UDim.new(0, 7)}, coordsLabel)
                 notify("COORDINATES VISIBLE")
             end
-        elseif command == "time" and (argument == "day" or argument == "night") then
-            lightingService.ClockTime = argument == "day" and 14 or 0
+        elseif command == "time" and (argument == "day" or argument == "noon" or argument == "sunset" or argument == "night") then
+            local times = {day = 14, noon = 12, sunset = 18, night = 0}
+            lightingService.ClockTime = times[argument]
             notify("LOCAL LIGHTING TIME UPDATED")
         elseif command == "time" and argument == "reset" then
             lightingService.ClockTime = savedClock; notify("LOCAL TIME RESTORED")
@@ -3282,11 +3286,44 @@ do
             local jump = math.clamp(value, 0, 100)
             jumpBox.Text = tostring(jump); humanoid.UseJumpPower = true
             humanoid.JumpPower = jump; notify("LOCAL JUMP POWER UPDATED")
+        elseif command == "camera" and argument == "reset" then
+            player.CameraMinZoomDistance = savedCameraMinZoom
+            player.CameraMaxZoomDistance = savedZoom
+            player.CameraMode = savedCameraMode
+            local camera = workspace.CurrentCamera
+            if camera then
+                camera.CameraType = Enum.CameraType.Custom
+                camera.FieldOfView = enhancements.fov
+                if humanoid then camera.CameraSubject = humanoid end
+            end
+            notify("CAMERA SETTINGS RESTORED")
         elseif command == "zoom" and argument == "reset" then
             player.CameraMaxZoomDistance = savedZoom; notify("CAMERA ZOOM RESTORED")
         elseif command == "zoom" and value then
             player.CameraMaxZoomDistance = math.clamp(value, 8, 128)
             notify("CAMERA MAX ZOOM UPDATED")
+        elseif command == "status" then
+            local hp = humanoid and math.floor(humanoid.Health) or 0
+            local maxHp = humanoid and math.floor(humanoid.MaxHealth) or 0
+            local speedNow = humanoid and math.floor(humanoid.WalkSpeed) or 0
+            local pos = root and root.Position or Vector3.zero
+            notify(string.format("HP %d/%d  •  SPEED %d  •  XYZ %.0f %.0f %.0f", hp, maxHp, speedNow, pos.X, pos.Y, pos.Z))
+        elseif command == "waypoint" and argument == "save" and parts[3] and root then
+            local name = table.concat(parts, " ", 4)
+            if name == "" then name = parts[3] end
+            namedWaypoints[parts[3]] = root.CFrame
+            notify("WAYPOINT SAVED: " .. parts[3])
+        elseif command == "waypoint" and argument == "go" and parts[3] and namedWaypoints[parts[3]] and root then
+            root.CFrame = namedWaypoints[parts[3]]
+            notify("WAYPOINT LOADED: " .. parts[3])
+        elseif command == "waypoint" and argument == "delete" and parts[3] then
+            namedWaypoints[parts[3]] = nil
+            notify("WAYPOINT DELETED: " .. parts[3])
+        elseif command == "waypoint" and argument == "list" then
+            local names = {}
+            for name in pairs(namedWaypoints) do table.insert(names, name) end
+            table.sort(names)
+            notify(#names > 0 and ("WAYPOINTS: " .. table.concat(names, ", ")) or "NO SAVED WAYPOINTS")
         elseif command == "mark" and root then
             savedWaypoint = root.CFrame; notify("SESSION WAYPOINT SAVED")
         elseif command == "return" and root and savedWaypoint then
