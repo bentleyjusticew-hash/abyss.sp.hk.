@@ -3023,7 +3023,9 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 local function visibleTarget(camera, model, root)
-    local part = model:FindFirstChild("Head") or root
+    -- Head-only targeting: never fall back to the torso/root part.
+    local part = model:FindFirstChild("Head")
+    if not part or not part:IsA("BasePart") then return nil end
     local origin = camera.CFrame.Position
     local offset = part.Position - origin
     if offset.Magnitude > aimAssistMaxDistance then return nil end
